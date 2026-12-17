@@ -36,7 +36,11 @@
 - Implemented safe `XamlLoader` / `load_xaml` with allowlisted types, attached properties, `{StaticResource}`, `{Binding}`, event wiring, and DTD/ENTITY rejection (40/40 tests passing).
 
 ## Phase 8 — Controls Gallery & Examples
-- **Status**: `IN_PROGRESS`
+- **Status**: `VERIFIED`
+- Implemented interactive 11-page `examples/controls_gallery/main.py` plus `hello_world`, `navigation_app`, `data_binding`, `mvvm_app`, `theme_demo`, and `dashboard`.
+- Verified all 11 gallery pages (Light and Dark themes) and all 7 example windows execute cleanly in real Tkinter integration tests.
 
 ## Phase 9 — Quality, Documentation & Distribution
-- **Status**: `NOT_STARTED`
+- **Status**: `VERIFIED`
+- Created user guides, API reference (`scripts/generate_api_docs.py`), test runner (`scripts/run_tests.py`), and package builder (`scripts/build_package.py`).
+- Verified `pip install -e .`, wheel build (`dist/pyfluentui-0.1.0-py3-none-any.whl`), and full test suite (42/42 passing).

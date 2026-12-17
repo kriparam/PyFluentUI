@@ -48,14 +48,17 @@ class NavigationFrame(ContentControl):
     def forward_stack(self) -> list[PageStackEntry]:
         return list(self._forward_stack)
 
-    def navigate(self, page_type_or_instance: type[Any] | FrameworkElement, parameter: Any = None) -> bool:
-        """Navigate to a Page class or instance, pushing current entry to back_stack."""
+    def navigate(self, page_type_or_instance: Any, parameter: Any = None) -> bool:
+        """Navigate to a Page class, factory callable, or instance, pushing current entry to back_stack."""
         if isinstance(page_type_or_instance, FrameworkElement):
             new_page = page_type_or_instance
             page_cls = type(new_page)
         elif isinstance(page_type_or_instance, type):
             page_cls = page_type_or_instance
             new_page = page_cls()
+        elif callable(page_type_or_instance):
+            new_page = page_type_or_instance()
+            page_cls = type(new_page)
         else:
             raise NavigationError(f"Cannot navigate to {page_type_or_instance!r}")
 

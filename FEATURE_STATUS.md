@@ -18,5 +18,5 @@ Status values: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `VERIFIED`
 | Navigation (`NavigationFrame`, `Page`, `NavigationService`) | `VERIFIED` | Phase 6 complete |
 | Icon System (`IconSource`, `IconRegistry`) | `VERIFIED` | Phase 5 complete |
 | Declarative XML / XAML-like Parser | `VERIFIED` | Phase 7 complete |
-| Controls Gallery & Examples | `NOT_STARTED` | Phase 8 |
-| Documentation & Packaging | `NOT_STARTED` | Phase 9 |
+| Controls Gallery & Examples | `VERIFIED` | Phase 8 complete (Controls Gallery + 6 additional examples) |
+| Documentation & Packaging | `VERIFIED` | Phase 9 complete (`pip install -e .`, wheel build, docs) |
