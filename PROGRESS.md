@@ -61,3 +61,10 @@
 - Fixed uniform 1/2/4-arg constructor semantics on `CornerRadius` and `Thickness` (`utilities/geometry.py`), `usable_w = width - 1.0` stroke bounds in `CanvasRenderer`, and precision per-control rendering across Basic Input, Text, Selection, Range/Progress, Navigation/Tabs, Menus (`CanvasRenderer.draw_vector_icon`), and Dialogs (custom Canvas Fluent footer buttons).
 - Added live `ControlInspectorPanel` and 5-state `make_visual_states_strip` in Controls Gallery (`examples/controls_gallery/`).
 - Verified with **63/63** passing tests (`tests/unit/test_fluent_precision_system.py` + full suite) and inspected screenshots documented in `docs/CONTROL_VISUAL_REGRESSION_REPORT.md`.
+
+## Milestone 4 — Conda & Tkinter Font Resolution Compatibility
+- **Status**: `VERIFIED` (both `.venv` System Python Xft/Fontconfig and Conda X11-XLFD)
+- Investigated and documented Environment A (Conda Tk `8.6.15` compiled without `libXft`/`libfontconfig`, `52` XLFD families) vs Environment B (System Python `.venv` Tk `8.6.14` linked with `libXft.so.2`/`libfontconfig.so.1`, `333` families, native `Noto Sans`) in `docs/FONT_RESOLUTION_COMPATIBILITY.md`.
+- Implemented `REJECTED_BITMAP_FONTS`, `FontDiagnostics` & `FontResolutionDiagnostic` structured logging, `detect_tk_font_backend()`, `resolve_font_weight()` (`Regular`/`Medium`/`SemiBold`/`Bold`), configurable `FontFallbackProvider.configure_platform_candidates()`, runtime `'fixed'` interception & shared runtime cache in `TkinterBackend._get_font()` / `get_resolved_font_info()`, and live font reporting in `ControlInspectorPanel` & the **Typography & Spacing** page.
+- Fixed `Grid.measure_override` two-pass row-height recalculation after star-column wrapping.
+- Set up `.venv` (`/usr/bin/python3 -m venv .venv`, already ignored in `.gitignore`) and verified **69/69** passing tests in `.venv` plus **11/11** font/precision compatibility tests under Conda.

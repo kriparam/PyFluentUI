@@ -596,7 +596,12 @@ class ControlInspectorPanel(StackPanel):
         res_fam = FontFamilyResolver.resolve(req_fam) if req_fam is not None else "N/A"
         f_sz = getattr(t, "font_size", None)
         f_wt = getattr(t, "font_weight", "normal")
-        font_str = f"{res_fam} {int(round(f_sz))}px {f_wt}" if f_sz is not None else res_fam
+        backend = getattr(t, "_backend", None)
+        if req_fam is not None and f_sz is not None and backend is not None and hasattr(backend, "get_resolved_font_info"):
+            diag = backend.get_resolved_font_info(req_fam, float(f_sz), str(f_wt))
+            font_str = f"{diag.actual_family} {diag.size_px}px {diag.requested_weight}->{diag.actual_weight} ({diag.font_backend})"
+        else:
+            font_str = f"{res_fam} {int(round(f_sz))}px {f_wt}" if f_sz is not None else res_fam
 
         w = getattr(t, "actual_width", 0.0)
         h = getattr(t, "actual_height", 0.0)

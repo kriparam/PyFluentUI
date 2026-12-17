@@ -15,10 +15,20 @@ from pyfluentui.events.input_events import KeyEventArgs, PointerButton, PointerE
 from pyfluentui.platforms import get_platform
 from pyfluentui.rendering import ImageRenderer, Renderer
 from pyfluentui.styling.theme_manager import ThemeManager
-from pyfluentui.styling.typography import make_tk_font, resolve_font_family
+from pyfluentui.styling.typography import (
+    REJECTED_BITMAP_FONTS,
+    FontDiagnostics,
+    FontFallbackProvider,
+    FontFamilyResolver,
+    FontResolutionDiagnostic,
+    detect_tk_font_backend,
+    make_tk_font,
+    resolve_font_weight,
+)
 from pyfluentui.utilities.dpi import (
     apply_windows_titlebar_theme,
     enable_high_dpi_awareness,
+    get_available_font_families,
     set_available_font_families,
 )
 from pyfluentui.utilities.geometry import Point, Rect, Size
@@ -488,14 +498,94 @@ class TkinterBackend(Backend):
             self._root = tk.Tk()
             self._root.withdraw()
         self._discover_fonts()
-        resolved_fam, px_size, tk_weight = make_tk_font(font_family, font_size, font_weight)
+        req_fam = font_family or ""
+        logical_w, tk_w = resolve_font_weight(font_weight)
+        resolved_fam, px_size, tk_weight = make_tk_font(req_fam, font_size, font_weight)
         key = (resolved_fam, px_size, tk_weight)
         cached = self._font_cache.get(key)
         if cached is not None:
             return cached
+
+        avail = get_available_font_families()
+        backend_kind = detect_tk_font_backend(avail)
         font = tkfont.Font(root=self._root, family=resolved_fam, size=px_size, weight=tk_weight)
+        act = font.actual()
+        met = font.metrics()
+        act_fam = str(act.get("family", resolved_fam))
+        rejected_fixed = False
+        warning = ""
+
+        # Guard against Tk silently falling back to legacy bitmap 'fixed' when UI font requested
+        if act_fam.lower() in REJECTED_BITMAP_FONTS or (bool(met.get("fixed", 0)) and resolved_fam.lower() in REJECTED_BITMAP_FONTS):
+            rejected_fixed = True
+            for cand in FontFallbackProvider.get_ui_chain():
+                cand_font = tkfont.Font(root=self._root, family=cand, size=px_size, weight=tk_weight)
+                cand_act = cand_font.actual()
+                cand_met = cand_font.metrics()
+                cand_act_fam = str(cand_act.get("family", cand))
+                if cand_act_fam.lower() not in REJECTED_BITMAP_FONTS and not bool(cand_met.get("fixed", 0)):
+                    warning = f"Runtime rejected Tk 'fixed' fallback for {req_fam or resolved_fam!r}; resolved via {cand!r} -> {cand_act_fam!r}"
+                    font, act, met, act_fam = cand_font, cand_act, cand_met, cand_act_fam
+                    resolved_fam = cand_act_fam
+                    FontFamilyResolver.register_runtime_fallback(req_fam or resolved_fam, cand_act_fam)
+                    break
+            else:
+                warning = f"Tk resolved {req_fam or resolved_fam!r} to {act_fam!r} under {backend_kind}; no non-fixed runtime fallback available"
+
         self._font_cache[key] = font
+        self._font_cache[(act_fam, px_size, tk_weight)] = font
+        FontDiagnostics.instance().record(
+            FontResolutionDiagnostic(
+                requested_family=req_fam or FontFamilyResolver.preferred_ui_font,
+                resolved_family=resolved_fam,
+                actual_family=act_fam,
+                requested_weight=logical_w,
+                resolved_weight=tk_w,
+                actual_weight=str(act.get("weight", tk_weight)),
+                size_px=abs(px_size),
+                ascent=float(met.get("ascent") or 0.0),
+                descent=float(met.get("descent") or 0.0),
+                linespace=float(met.get("linespace") or 0.0),
+                is_fixed_metric=bool(met.get("fixed", 0)),
+                fallback_used=(act_fam.lower() != (req_fam or resolved_fam).lower()),
+                rejected_fixed=rejected_fixed,
+                font_backend=backend_kind,
+                platform=FontFallbackProvider._normalize_platform(None),
+                warning=warning,
+            )
+        )
         return font
+
+    def get_resolved_font_info(
+        self,
+        font_family: str | None,
+        font_size: float = 14.0,
+        font_weight: str = "normal",
+    ) -> FontResolutionDiagnostic:
+        """Measure and return the active Tk FontResolutionDiagnostic for inspector displays."""
+        req = font_family or ""
+        font = self._get_font(req, font_size, font_weight)
+        act = font.actual()
+        met = font.metrics()
+        logical_w, tk_w = resolve_font_weight(font_weight)
+        act_fam = str(act.get("family", req))
+        return FontResolutionDiagnostic(
+            requested_family=req or FontFamilyResolver.preferred_ui_font,
+            resolved_family=FontFamilyResolver.resolve(req),
+            actual_family=act_fam,
+            requested_weight=logical_w,
+            resolved_weight=tk_w,
+            actual_weight=str(act.get("weight", tk_w)),
+            size_px=max(9, int(round(font_size))),
+            ascent=float(met.get("ascent") or 0.0),
+            descent=float(met.get("descent") or 0.0),
+            linespace=float(met.get("linespace") or 0.0),
+            is_fixed_metric=bool(met.get("fixed", 0)),
+            fallback_used=act_fam.lower() != (req or FontFamilyResolver.preferred_ui_font).lower(),
+            rejected_fixed=act_fam.lower() in REJECTED_BITMAP_FONTS,
+            font_backend=detect_tk_font_backend(get_available_font_families()),
+            platform=FontFallbackProvider._normalize_platform(None),
+        )
 
     def measure_text(
         self,

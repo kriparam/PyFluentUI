@@ -27,17 +27,22 @@ from pyfluentui.styling.styles import Setter, Style
 from pyfluentui.styling.theme import DARK_THEME, HIGH_CONTRAST_THEME, LIGHT_THEME, Theme, ThemeMode
 from pyfluentui.styling.theme_manager import ThemeChangedEventArgs, ThemeManager
 from pyfluentui.styling.typography import (
+    REJECTED_BITMAP_FONTS,
     ControlTypography,
+    FontDiagnostics,
     FontFallbackProvider,
     FontFamilyResolver,
     FontMetrics,
+    FontResolutionDiagnostic,
     FontResourceManager,
     TypographyRamp,
     TypographyToken,
     TypographyTokenResolver,
+    detect_tk_font_backend,
     get_font_metrics,
     make_tk_font,
     resolve_font_family,
+    resolve_font_weight,
 )
 
 __all__ = [
@@ -53,9 +58,11 @@ __all__ = [
     "DARK_THEME",
     "DesignTokens",
     "FLUENT_TOKENS",
+    "FontDiagnostics",
     "FontFallbackProvider",
     "FontFamilyResolver",
     "FontMetrics",
+    "FontResolutionDiagnostic",
     "FontResourceManager",
     "GeometryResolver",
     "HIGH_CONTRAST_PALETTE",
@@ -65,6 +72,7 @@ __all__ = [
     "LinearGradientBrush",
     "MaterialKind",
     "PropertyAnimation",
+    "REJECTED_BITMAP_FONTS",
     "ResourceDictionary",
     "Setter",
     "SolidColorBrush",
@@ -81,6 +89,7 @@ __all__ = [
     "TypographyToken",
     "TypographyTokenResolver",
     "VisualStateManager",
+    "detect_tk_font_backend",
     "ease_out_cubic",
     "find_resource",
     "get_font_metrics",
@@ -88,5 +97,6 @@ __all__ = [
     "lerp",
     "make_tk_font",
     "resolve_font_family",
+    "resolve_font_weight",
     "resolve_material",
 ]

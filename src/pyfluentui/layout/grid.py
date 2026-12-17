@@ -316,9 +316,10 @@ class Grid(Panel):
             rs = min(len(rows) - r, self.get_row_span(child))
             cs = min(len(cols) - c, self.get_column_span(child))
             cell_w = sum(col_widths[c : c + cs]) + self.column_spacing * max(0, cs - 1)
-            cell_h = sum(row_heights[r : r + rs]) + self.row_spacing * max(0, rs - 1)
+            cell_h = avail_h if (math.isinf(avail_h) or rows[r].height.is_auto or rs > 1) else (sum(row_heights[r : r + rs]) + self.row_spacing * max(0, rs - 1))
             child.measure(Size(cell_w, cell_h))
 
+        row_heights = self._resolve_tracks(rows, True, avail_h, self.row_spacing, self._children)
         total_w = sum(col_widths) + self.column_spacing * max(0, len(cols) - 1) + pad.horizontal
         total_h = sum(row_heights) + self.row_spacing * max(0, len(rows) - 1) + pad.vertical
         return Size(total_w, total_h)

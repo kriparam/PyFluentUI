@@ -107,7 +107,15 @@ from pyfluentui.layout import (
     WrapPanel,
 )
 from pyfluentui.platforms import detect_capabilities
-from pyfluentui.styling import MaterialKind, SpacingScale, ThemeManager, TypographyRamp, resolve_material
+from pyfluentui.styling import (
+    FontFamilyResolver,
+    MaterialKind,
+    SpacingScale,
+    ThemeManager,
+    TypographyRamp,
+    detect_tk_font_backend,
+    resolve_material,
+)
 from pyfluentui.styling.typography import make_tk_font
 from pyfluentui.utilities import CornerRadius, Dock, HorizontalAlignment, Orientation, Size, Thickness, VerticalAlignment
 
@@ -981,7 +989,18 @@ def build_resources_page(on_home: Callable[[], None], is_favorite: bool = False,
         row.add_child(Canvas(width=sp * 4.0, height=14, background=palette.accent, corner_radius=3.0))
         space_card.add_child(row)
 
-    return _page_shell([hdr, typo_card, space_card])
+    ui_fam = FontFamilyResolver.resolve(None)
+    mono_fam = FontFamilyResolver.resolve("Consolas")
+    font_backend = detect_tk_font_backend()
+    diag_card = ThemedCard(padding=18, spacing=8)
+    diag_card.add_child(TextBlock(text="Font Resolution & Weights Diagnostics", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT))
+    diag_card.add_child(TextBlock(text=f"Font Backend: {font_backend} | UI Family: {ui_fam} | Mono Family: {mono_fam}", font_family="Consolas", font_size=12, foreground=palette.text_secondary))
+    for label, weight in [("Regular", "normal"), ("Medium", "medium"), ("SemiBold", "semibold"), ("Bold", "bold")]:
+        diag_card.add_child(
+            TextBlock(text=f"{label} ({ui_fam} 14px, weight={weight}) — Smooth Fluent text check", font_size=14, font_weight=weight, horizontal_alignment=HorizontalAlignment.LEFT)
+        )
+
+    return _page_shell([hdr, diag_card, typo_card, space_card])
 
 
 def build_advanced_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:

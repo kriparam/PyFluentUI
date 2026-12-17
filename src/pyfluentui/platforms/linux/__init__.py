@@ -74,12 +74,12 @@ class LinuxDpiProvider(PlatformDpiProvider):
 
 
 class LinuxFontProvider(PlatformFontProvider):
-    """Selects installed scalable sans-serif/monospace fonts to avoid X11 bitmap 'fixed' fallback."""
+    """Selects installed scalable sans-serif/monospace fonts and rejects X11 bitmap 'fixed' fallback."""
 
     UI_CANDIDATES = [
-        "Inter",
         "Noto Sans",
         "Ubuntu",
+        "Inter",
         "Cantarell",
         "DejaVu Sans",
         "Liberation Sans",
@@ -96,7 +96,7 @@ class LinuxFontProvider(PlatformFontProvider):
         "Liberation Mono",
         "Nimbus Mono L",
         "Courier 10 Pitch",
-        "Courier",
+        "Courier New",
     ]
 
     def get_ui_font_family(self, available_families: set[str] | None = None) -> str:

@@ -240,12 +240,25 @@ class PlatformProvider:
         self.input_provider = input_provider or PlatformInputProvider()
 
 
+REJECTED_BITMAP_FONTS = frozenset({"fixed", "cursor", "clean", "terminal"})
+
+
 def pick_installed_font(candidates: list[str], available_families: set[str] | None, fallback: str) -> str:
-    """Select the first candidate font present in available_families (case-insensitive)."""
+    """Select the first scalable non-'fixed' candidate font present in available_families."""
     if not available_families:
-        return candidates[0] if candidates else fallback
+        for cand in candidates:
+            if cand.lower() not in REJECTED_BITMAP_FONTS:
+                return cand
+        return fallback
     lowered = {f.lower(): f for f in available_families}
     for cand in candidates:
-        if cand.lower() in lowered:
-            return lowered[cand.lower()]
+        key = cand.lower()
+        if key in lowered and key not in REJECTED_BITMAP_FONTS:
+            return lowered[key]
+    fb_key = fallback.lower()
+    if fb_key not in REJECTED_BITMAP_FONTS and (fb_key in lowered or not lowered):
+        return lowered.get(fb_key, fallback)
+    for k, orig in sorted(lowered.items()):
+        if k not in REJECTED_BITMAP_FONTS:
+            return orig
     return fallback
