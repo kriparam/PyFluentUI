@@ -318,14 +318,37 @@ class Rect:
         return Rect(self.x + thickness.left, self.y + thickness.top, w, h)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class Thickness:
-    """Left, top, right, bottom thickness for margins, padding, and borders."""
+    """Left, top, right, bottom thickness matching WinUI constructors (1, 2, or 4 args)."""
 
-    left: float = 0.0
-    top: float = 0.0
-    right: float = 0.0
-    bottom: float = 0.0
+    left: float
+    top: float
+    right: float
+    bottom: float
+
+    def __init__(
+        self,
+        left: float = 0.0,
+        top: float | None = None,
+        right: float | None = None,
+        bottom: float | None = None,
+    ) -> None:
+        l_val = float(left)
+        if top is None and right is None and bottom is None:
+            t_val = r_val = b_val = l_val
+        elif right is None and bottom is None:
+            t_val = float(top if top is not None else l_val)
+            r_val = l_val
+            b_val = t_val
+        else:
+            t_val = float(top if top is not None else 0.0)
+            r_val = float(right if right is not None else 0.0)
+            b_val = float(bottom if bottom is not None else 0.0)
+        object.__setattr__(self, "left", l_val)
+        object.__setattr__(self, "top", t_val)
+        object.__setattr__(self, "right", r_val)
+        object.__setattr__(self, "bottom", b_val)
 
     @property
     def horizontal(self) -> float:
@@ -357,14 +380,33 @@ class Thickness:
         raise ValueError(f"Cannot coerce {value!r} to Thickness")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class CornerRadius:
-    """Corner radii for rounded rectangles."""
+    """Corner radii for rounded rectangles matching WinUI constructors (1 or 4 args)."""
 
-    top_left: float = 0.0
-    top_right: float = 0.0
-    bottom_right: float = 0.0
-    bottom_left: float = 0.0
+    top_left: float
+    top_right: float
+    bottom_right: float
+    bottom_left: float
+
+    def __init__(
+        self,
+        top_left: float = 0.0,
+        top_right: float | None = None,
+        bottom_right: float | None = None,
+        bottom_left: float | None = None,
+    ) -> None:
+        tl = max(0.0, float(top_left))
+        if top_right is None and bottom_right is None and bottom_left is None:
+            tr = br = bl = tl
+        else:
+            tr = max(0.0, float(top_right if top_right is not None else 0.0))
+            br = max(0.0, float(bottom_right if bottom_right is not None else 0.0))
+            bl = max(0.0, float(bottom_left if bottom_left is not None else 0.0))
+        object.__setattr__(self, "top_left", tl)
+        object.__setattr__(self, "top_right", tr)
+        object.__setattr__(self, "bottom_right", br)
+        object.__setattr__(self, "bottom_left", bl)
 
     @property
     def uniform(self) -> float:

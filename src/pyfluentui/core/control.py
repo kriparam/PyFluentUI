@@ -193,6 +193,9 @@ class Control(UIElement):
     @property
     def current_visual_state(self) -> VisualState:
         """Compute active Fluent visual state from enabled/pointer/focus flags."""
+        forced = getattr(self, "_preview_visual_state", None)
+        if isinstance(forced, VisualState):
+            return forced
         if not self.is_enabled:
             return VisualState.DISABLED
         if self._is_pressed:

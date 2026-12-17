@@ -19,6 +19,7 @@ from examples.controls_gallery.components import (
     PropertySpec,
     ThemedCard,
     make_page_header,
+    make_visual_states_strip,
 )
 from pyfluentui import Application, ThemeMode
 from pyfluentui.binding import Binding, BindingMode, ObservableCollection, ObservableObject, StringFormatConverter
@@ -390,7 +391,13 @@ def build_buttons_page(on_home: Callable[[], None], is_favorite: bool = False, o
         sp_row,
         'menu = MenuFlyout([MenuFlyoutItem("Build Project")])\nSplitButton(content="Run Build", flyout=menu)\nDropDownButton(content="Options", flyout=menu)',
     )
-    return _page_shell([hdr, ex1, ex2, ex3, ex4])
+    btn_states = ControlExample(
+        "Button Visual States Matrix",
+        make_visual_states_strip(lambda _st: Button(content="Fluent Button")),
+        "# Normal, PointerOver, Pressed, Focused, and Disabled states side-by-side",
+        description="Inspect exact Fluent button geometry, corner radius, borders, elevation, and focus strokes per state.",
+    )
+    return _page_shell([hdr, ex1, ex2, btn_states, ex3, ex4])
 
 
 def build_text_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
@@ -433,7 +440,13 @@ def build_text_page(on_home: Callable[[], None], is_favorite: bool = False, on_t
         StackPanel(spacing=12, children=[nb, asb, reb]),
         'nb = NumberBox(value=50, accepts_expression=True)\nasb = AutoSuggestBox(items_source=["Button", "CheckBox"])\nreb = RichEditBox(text="Notes...")',
     )
-    return _page_shell([hdr, ex1, ex2, ex3])
+    tb_states = ControlExample(
+        "TextBox Visual States Matrix",
+        make_visual_states_strip(lambda _st: TextBox(placeholder_text="Input text", width=124)),
+        "# Normal, PointerOver, Pressed, Focused (2px bottom accent stroke), and Disabled states",
+        description="Compare baseline placeholder alignment, bottom focus indicator, and disabled contrast across states.",
+    )
+    return _page_shell([hdr, ex1, tb_states, ex2, ex3])
 
 
 def build_selection_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
@@ -488,7 +501,18 @@ def build_selection_page(on_home: Callable[[], None], is_favorite: bool = False,
         StackPanel(spacing=14, children=[cmb, rat, sel_bar]),
         'ComboBox(items_source=channels, display_member_path="name", selected_index=0)\nRatingControl(value=4, max_rating=5)\nSelectorBar(items=[SelectorBarItem("All")])',
     )
-    return _page_shell([hdr, ex1, ex2, ex3, ex4])
+    sel_states = ControlExample(
+        "Selection Visual States (CheckBox & ToggleSwitch)",
+        StackPanel(
+            spacing=12,
+            children=[
+                make_visual_states_strip(lambda _st: CheckBox(content="Option", is_checked=True)),
+                make_visual_states_strip(lambda _st: ToggleSwitch(on_content="On", off_content="Off", is_on=True)),
+            ],
+        ),
+        "# CheckBox 20x20 box & ToggleSwitch 40x20 track + 12/14/17px thumb states",
+    )
+    return _page_shell([hdr, ex1, ex2, ex3, ex4, sel_states])
 
 
 def build_range_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:

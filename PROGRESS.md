@@ -52,3 +52,12 @@
 - Added `SplitView`, `ItemsRepeater`, `CalendarDatePicker`, `MenuFlyoutSubItem`, and missing WinUI 3 properties (`CheckBox`/`RadioButton`/`ToggleSwitch.command`, `ProgressBar.show_error`/`show_paused`, `Slider.tick_placement`, `ComboBox.display_member_path`/`item_template`, `TextBox.validation_state`/`error_message`/`selected_text`, `NavigationView` Back button + history).
 - Reconstructed `examples/controls_gallery/` with hero vector illustration, Favorites/Recent tiles, Quick Links, multi-section Menus & Dialogs page, interactive `PropertyExplorer` (`slider`, `color` chips, `Reset to default`), scrollable `CodeViewer` with live code sync, and responsive narrow stacking (`< 680px`).
 - Verified with **58/58** passing unit, integration, and visual regression tests (`14` screenshots documented in `docs/VISUAL_REGRESSION_REPORT.md`).
+
+## Milestone 3 — Precision Fluent Control Styling, Typography, Geometry & Visual Fidelity
+- **Status**: `VERIFIED` (on Linux X11; Windows/macOS host execution pending)
+- Audited typography, geometry, borders, text metrics, and state rendering across all controls in `docs/FLUENT_CONTROL_VISUAL_AUDIT.md`.
+- Implemented `FontFallbackProvider`, `FontFamilyResolver`, `FontResourceManager`, `FontMetrics`, `ControlTypography`, and `TypographyTokenResolver` in `styling/typography.py`.
+- Implemented `ControlGeometrySpec` & `GeometryResolver` in `styling/geometry_tokens.py`, plus `VisualStateManager`, `ControlStyle`, `StyleResolver`, `ThemeResourceResolver`, `ControlRenderer` in `styling/control_templates.py`, and `DpiScaleContext` in `utilities/dpi.py`.
+- Fixed uniform 1/2/4-arg constructor semantics on `CornerRadius` and `Thickness` (`utilities/geometry.py`), `usable_w = width - 1.0` stroke bounds in `CanvasRenderer`, and precision per-control rendering across Basic Input, Text, Selection, Range/Progress, Navigation/Tabs, Menus (`CanvasRenderer.draw_vector_icon`), and Dialogs (custom Canvas Fluent footer buttons).
+- Added live `ControlInspectorPanel` and 5-state `make_visual_states_strip` in Controls Gallery (`examples/controls_gallery/`).
+- Verified with **63/63** passing tests (`tests/unit/test_fluent_precision_system.py` + full suite) and inspected screenshots documented in `docs/CONTROL_VISUAL_REGRESSION_REPORT.md`.

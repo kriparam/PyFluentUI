@@ -17,13 +17,19 @@ from pyfluentui.controls import (
     TextBlock,
     TextBox,
 )
-from pyfluentui.controls._helpers import measure_text_with_backend, resolve_parent_background
-from pyfluentui.core import Control, FrameworkElement
+from pyfluentui.controls._helpers import measure_text_with_backend, resolve_interactive_colors, resolve_parent_background
+from pyfluentui.core import Control, FrameworkElement, VisualState
 from pyfluentui.events.input_events import PointerEventArgs
 from pyfluentui.icons import Symbol
 from pyfluentui.layout import ColumnDefinition, Grid, RowDefinition, StackPanel, WrapPanel
 from pyfluentui.platforms import get_platform
-from pyfluentui.styling import SpacingScale, ThemeManager
+from pyfluentui.styling import (
+    FontFamilyResolver,
+    SpacingScale,
+    ThemeManager,
+    VisualStateManager,
+)
+from pyfluentui.styling.brushes import resolve_brush_color
 from pyfluentui.styling.typography import make_tk_font
 from pyfluentui.utilities import (
     CornerRadius,
@@ -529,8 +535,146 @@ class PropertyExplorer(StackPanel):
             self._on_property_changed()
 
 
+class ControlInspectorPanel(StackPanel):
+    """Displays live resolved font, geometry, color, and VisualState values for a target control."""
+
+    def __init__(self, target: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("orientation", Orientation.VERTICAL)
+        kwargs.setdefault("spacing", 6.0)
+        kwargs.setdefault("padding", Thickness(12.0, 10.0, 12.0, 10.0))
+        super().__init__(**kwargs)
+        self.target = target
+        palette = ThemeManager.instance().palette
+
+        hdr_row = Grid(column_definitions=[ColumnDefinition("*"), ColumnDefinition("auto")])
+        hdr_row.add_child(
+            TextBlock(text="Live Resolved Control Metrics", font_size=13, font_weight="semibold"),
+            row=0,
+            column=0,
+        )
+        hdr_row.add_child(
+            Button(content="Refresh", icon=Symbol.REFRESH, variant="subtle", on_click=self.refresh),
+            row=0,
+            column=1,
+        )
+        self.add_child(hdr_row)
+
+        self._rows_grid = Grid(
+            column_definitions=[ColumnDefinition(140), ColumnDefinition("*"), ColumnDefinition(140), ColumnDefinition("*")],
+            row_spacing=4.0,
+            column_spacing=12.0,
+        )
+        self._value_blocks: dict[str, TextBlock] = {}
+        fields = [
+            ("font", "Font Family / Size"),
+            ("bounds", "Actual Size (W x H)"),
+            ("radius", "CornerRadius"),
+            ("padding", "Border / Padding"),
+            ("colors", "Fill / Foreground"),
+            ("state", "VisualState"),
+        ]
+        self._rows_grid.row_definitions = [RowDefinition("auto") for _ in range((len(fields) + 1) // 2)]
+        for i, (key, label) in enumerate(fields):
+            r = i // 2
+            c_base = (i % 2) * 2
+            lbl_tb = TextBlock(text=label, font_size=12, foreground=palette.text_secondary)
+            val_tb = TextBlock(text="—", font_family="Consolas", font_size=12, horizontal_alignment=HorizontalAlignment.LEFT)
+            self._value_blocks[key] = val_tb
+            self._rows_grid.add_child(lbl_tb, row=r, column=c_base)
+            self._rows_grid.add_child(val_tb, row=r, column=c_base + 1)
+
+        self.add_child(self._rows_grid)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Read actual resolved values directly from target control."""
+        t = self.target
+        if t is None:
+            return
+        palette = ThemeManager.instance().palette
+        req_fam = getattr(t, "font_family", None)
+        res_fam = FontFamilyResolver.resolve(req_fam) if req_fam is not None else "N/A"
+        f_sz = getattr(t, "font_size", None)
+        f_wt = getattr(t, "font_weight", "normal")
+        font_str = f"{res_fam} {int(round(f_sz))}px {f_wt}" if f_sz is not None else res_fam
+
+        w = getattr(t, "actual_width", 0.0)
+        h = getattr(t, "actual_height", 0.0)
+        bounds_str = f"{w:.1f} x {h:.1f} px"
+
+        cr = getattr(t, "corner_radius", None)
+        if hasattr(cr, "top_left"):
+            cr_str = f"{cr.top_left:g}, {cr.top_right:g}, {cr.bottom_right:g}, {cr.bottom_left:g}"
+        else:
+            cr_str = str(cr) if cr is not None else "0"
+
+        bt = getattr(t, "border_thickness", None)
+        bt_str = f"{bt.left:g}" if hasattr(bt, "left") else str(bt or 0)
+        pad = getattr(t, "padding", None)
+        pad_str = f"{pad.left:g},{pad.top:g},{pad.right:g},{pad.bottom:g}" if hasattr(pad, "left") else str(pad or 0)
+
+        if isinstance(t, Control):
+            fill, _b, fg, _e = resolve_interactive_colors(
+                t, accent_style=bool(getattr(t, "accent", False)), variant=str(getattr(t, "variant", "default"))
+            )
+            states = ", ".join(VisualStateManager.get_active_states(t))
+        else:
+            fill = resolve_brush_color(getattr(t, "background", None), palette.card_background)
+            fg = resolve_brush_color(getattr(t, "foreground", None), palette.text_primary)
+            states = "Normal"
+
+        self._value_blocks["font"].text = font_str
+        self._value_blocks["bounds"].text = bounds_str
+        self._value_blocks["radius"].text = f"{cr_str} px"
+        self._value_blocks["padding"].text = f"B:{bt_str}px | P:{pad_str}"
+        self._value_blocks["colors"].text = f"{fill.upper()} / {fg.upper()}"
+        self._value_blocks["state"].text = states
+
+
+def make_visual_states_strip(factory: Callable[[VisualState], FrameworkElement]) -> WrapPanel:
+    """Create a 5-state horizontal strip showcasing Normal, PointerOver, Pressed, Focused, Disabled."""
+    palette = ThemeManager.instance().palette
+    strip = WrapPanel(orientation=Orientation.HORIZONTAL, item_spacing=16, line_spacing=12)
+    specs = [
+        ("Normal", VisualState.NORMAL),
+        ("PointerOver", VisualState.POINTER_OVER),
+        ("Pressed", VisualState.PRESSED),
+        ("Focused", VisualState.FOCUSED),
+        ("Disabled", VisualState.DISABLED),
+    ]
+    for title, st in specs:
+        ctrl = factory(st)
+        if isinstance(ctrl, Control):
+            ctrl.is_hit_test_visible = False
+            ctrl._preview_visual_state = st  # type: ignore[attr-defined]
+            if st == VisualState.DISABLED:
+                ctrl.is_enabled = False
+            elif st == VisualState.POINTER_OVER:
+                ctrl._is_pointer_over = True
+            elif st == VisualState.PRESSED:
+                ctrl._is_pointer_over = True
+                ctrl._is_pressed = True
+            elif st == VisualState.FOCUSED:
+                ctrl._local_values[Control.is_focused_property] = True  # type: ignore[attr-defined]
+        cell = StackPanel(
+            orientation=Orientation.VERTICAL,
+            spacing=6,
+            padding=(10, 8),
+            background=palette.card_background,
+            border_brush=palette.border_subtle,
+            border_thickness=1.0,
+            corner_radius=6.0,
+            children=[
+                TextBlock(text=title, font_size=12, foreground=palette.text_secondary, horizontal_alignment=HorizontalAlignment.CENTER),
+                ctrl,
+            ],
+        )
+        strip.add_child(cell)
+    return strip
+
+
 class ControlExample(ThemedCard):
-    """WinUI 3 Gallery ControlExample card: Title + Responsive Preview/Options + Source CodeViewer."""
+    """WinUI 3 Gallery ControlExample card: Title + Responsive Preview/Options + Inspector + Source CodeViewer."""
 
     _NARROW_BREAKPOINT = 680.0
 
@@ -587,6 +731,19 @@ class ControlExample(ThemedCard):
         else:
             self.add_child(self._preview_wrap)
 
+        self._inspector: ControlInspectorPanel | None = None
+        if target is not None or property_specs:
+            self._inspector = ControlInspectorPanel(self._target_ref)
+            self.add_child(
+                Expander(
+                    header="Control Inspector (Resolved Typography, Geometry & State)",
+                    content=self._inspector,
+                    is_expanded=False,
+                    padding=Thickness(8.0, 4.0, 8.0, 4.0),
+                    border_thickness=0,
+                )
+            )
+
         self.add_child(
             Expander(
                 header="Source code",
@@ -600,6 +757,16 @@ class ControlExample(ThemedCard):
     def _sync_live_code(self) -> None:
         if callable(self._code_builder):
             self._code_viewer.set_code(self._code_builder(self._target_ref))
+        if self._inspector is not None:
+            self._inspector.refresh()
+
+    def arrange_override(self, final_size: Size) -> Size:
+        res = super().arrange_override(final_size)
+        if self._inspector is not None and self._target_ref is not None:
+            w = getattr(self._target_ref, "actual_width", 0.0)
+            h = getattr(self._target_ref, "actual_height", 0.0)
+            self._inspector._value_blocks["bounds"].text = f"{w:.1f} x {h:.1f} px"
+        return res
 
     def measure_override(self, available_size: Size) -> Size:
         if self._body_grid is not None and self._options_widget is not None:
