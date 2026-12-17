@@ -6,10 +6,12 @@
 - Architecture, PRD, control matrix, property matrix, implementation plan, and technical limitations documented.
 
 ## Phase 1 — Core Framework
-- **Status**: `IN_PROGRESS`
+- **Status**: `VERIFIED`
+- Implemented `DependencyProperty`, `PropertyMetadata`, `DependencyObject`, `FrameworkElement`, `UIElement`, `Control`, `ContentControl`, `Window`, `Application`, `VisualTreeHelper`, `LogicalTreeHelper`, `Event`, `RoutedEvent`, `ICommand`/`DelegateCommand`, `Backend`/`MockBackend`/`TkinterBackend`/`CanvasRenderer`/`TtkRenderer`, and core `styling` tokens.
+- Verified with 15 passing unit and real-Tkinter integration tests.
 
 ## Phase 2 — Basic Controls
-- **Status**: `NOT_STARTED`
+- **Status**: `IN_PROGRESS`
 
 ## Phase 3 — Layout Engine
 - **Status**: `NOT_STARTED`
