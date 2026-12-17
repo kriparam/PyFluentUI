@@ -46,7 +46,7 @@ class ScrollViewer(ContentControl):
         PropertyMetadata(
             default_value=0.0,
             coerce_value_callback=lambda _o, v: max(0.0, coerce_float(v)),
-            affects_arrange=True,
+            property_changed_callback=lambda o, _a: o._apply_scroll_position(),
             affects_render=True,
         ),
     )
@@ -57,7 +57,7 @@ class ScrollViewer(ContentControl):
         PropertyMetadata(
             default_value=0.0,
             coerce_value_callback=lambda _o, v: max(0.0, coerce_float(v)),
-            affects_arrange=True,
+            property_changed_callback=lambda o, _a: o._apply_scroll_position(),
             affects_render=True,
         ),
     )
@@ -95,16 +95,50 @@ class ScrollViewer(ContentControl):
     def _create_backend_host(self, backend: Any) -> Any:
         host = super()._create_backend_host(backend)
         if hasattr(host.native, "bind"):
-            host.native.bind("<MouseWheel>", self._on_mouse_wheel, add="+")
-            host.native.bind("<Button-4>", lambda _e: self.scroll_to_vertical_offset(self.vertical_offset - 36.0), add="+")
-            host.native.bind("<Button-5>", lambda _e: self.scroll_to_vertical_offset(self.vertical_offset + 36.0), add="+")
+            host.native.bind("<ButtonPress-1>", self._on_scrollbar_press, add="+")
+            host.native.bind("<B1-Motion>", self._on_scrollbar_drag, add="+")
         return host
 
-    def _on_mouse_wheel(self, event: Any) -> None:
-        delta = getattr(event, "delta", 0)
-        if delta != 0:
-            step = -36.0 if delta > 0 else 36.0
-            self.scroll_to_vertical_offset(self.vertical_offset + step)
+    def _handle_mouse_scroll(self, delta_units: float) -> bool:
+        if self.scrollable_height <= 0:
+            return False
+        self.scroll_to_vertical_offset(self.vertical_offset + delta_units * 44.0)
+        return True
+
+    def _on_scrollbar_press(self, event: Any) -> None:
+        if float(getattr(event, "x", 0)) >= self.actual_width - 14.0:
+            self._jump_scrollbar_to(float(getattr(event, "y", 0)))
+
+    def _on_scrollbar_drag(self, event: Any) -> None:
+        if float(getattr(event, "x", 0)) >= self.actual_width - 28.0:
+            self._jump_scrollbar_to(float(getattr(event, "y", 0)))
+
+    def _jump_scrollbar_to(self, py: float) -> None:
+        if self.scrollable_height <= 0 or self.actual_height <= 0:
+            return
+        ratio = max(0.0, min(1.0, py / max(1.0, self.actual_height)))
+        self.scroll_to_vertical_offset(ratio * self.scrollable_height)
+
+    def _apply_scroll_position(self) -> None:
+        if self._backend is None or not isinstance(self.content, FrameworkElement) or self.content._host is None:
+            return
+        if self.actual_width <= 0 or self.actual_height <= 0:
+            return
+        can_h = self.horizontal_scroll_bar_visibility != ScrollBarVisibility.DISABLED
+        can_v = self.vertical_scroll_bar_visibility != ScrollBarVisibility.DISABLED
+        has_vbar = can_v and (
+            self.vertical_scroll_bar_visibility == ScrollBarVisibility.VISIBLE
+            or (self.vertical_scroll_bar_visibility == ScrollBarVisibility.AUTO and self._extent_height > self.actual_height)
+        )
+        avail_w = max(0.0, self.actual_width - (12.0 if has_vbar else 0.0))
+        cw = max(avail_w, self._extent_width) if can_h else avail_w
+        ch = max(self.actual_height, self._extent_height) if can_v else self.actual_height
+        ox = min(self.horizontal_offset, max(0.0, cw - avail_w))
+        oy = min(self.vertical_offset, max(0.0, ch - self.actual_height))
+        rect = Rect(-ox, -oy, cw, ch)
+        self.content._layout_rect = rect
+        self._backend.set_bounds(self.content._host, rect)
+        self.render()
 
     def measure_override(self, available_size: Size) -> Size:
         if isinstance(self.content, FrameworkElement):
@@ -129,7 +163,7 @@ class ScrollViewer(ContentControl):
                 self.vertical_scroll_bar_visibility == ScrollBarVisibility.VISIBLE
                 or (self.vertical_scroll_bar_visibility == ScrollBarVisibility.AUTO and self._extent_height > final_size.height)
             )
-            avail_w = max(0.0, final_size.width - (10.0 if has_vbar else 0.0))
+            avail_w = max(0.0, final_size.width - (12.0 if has_vbar else 0.0))
             cw = max(avail_w, self._extent_width) if can_h else avail_w
             ch = max(final_size.height, self._extent_height) if can_v else final_size.height
             max_vx = max(0.0, cw - avail_w)
@@ -156,17 +190,17 @@ class ScrollViewer(ContentControl):
         v_vis = self.vertical_scroll_bar_visibility
         if v_vis in {ScrollBarVisibility.AUTO, ScrollBarVisibility.VISIBLE} and self._extent_height > self.actual_height > 0:
             ratio = self.actual_height / self._extent_height
-            thumb_h = max(24.0, self.actual_height * ratio)
+            thumb_h = max(28.0, self.actual_height * ratio)
             max_scroll = max(1.0, self._extent_height - self.actual_height)
             pos = (self.vertical_offset / max_scroll) * (self.actual_height - thumb_h)
             renderer.draw_rounded_rect(
                 canvas,
-                max(0.0, self.actual_width - 7.0),
+                max(0.0, self.actual_width - 9.0),
                 pos,
-                4.0,
+                6.0,
                 thumb_h,
-                radius=2.0,
-                fill=palette.control_elevation_border,
+                radius=3.0,
+                fill=palette.text_secondary,
                 outline="",
             )
 

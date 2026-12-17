@@ -268,13 +268,30 @@ class TkinterBackend(Backend):
                     )
                 )
 
-        def _on_focus_in(_ev: tk.Event[Any]) -> None:
-            if hasattr(owner, "_set_focus_state"):
+        def _on_focus_in(ev: tk.Event[Any]) -> None:
+            if ev.widget is not widget or not getattr(owner, "focusable", False):
+                return
+            win = getattr(owner, "_window", None)
+            if win is not None and hasattr(win, "_set_focused_element"):
+                win._set_focused_element(owner, reason="native")
+            elif hasattr(owner, "_set_focus_state"):
                 owner._set_focus_state(True, reason="native")
 
-        def _on_focus_out(_ev: tk.Event[Any]) -> None:
+        def _on_focus_out(ev: tk.Event[Any]) -> None:
+            if ev.widget is not widget:
+                return
             if hasattr(owner, "_set_focus_state"):
                 owner._set_focus_state(False, reason="native")
+
+        def _route_scroll(delta_units: float) -> None:
+            cur = owner
+            visited: set[int] = set()
+            while cur is not None and id(cur) not in visited:
+                visited.add(id(cur))
+                if hasattr(cur, "_handle_mouse_scroll"):
+                    if cur._handle_mouse_scroll(delta_units):
+                        return
+                cur = getattr(cur, "parent", None)
 
         widget.bind("<Enter>", _on_enter, add="+")
         widget.bind("<Leave>", _on_leave, add="+")
@@ -284,6 +301,9 @@ class TkinterBackend(Backend):
         widget.bind("<KeyRelease>", _on_key_release, add="+")
         widget.bind("<FocusIn>", _on_focus_in, add="+")
         widget.bind("<FocusOut>", _on_focus_out, add="+")
+        widget.bind("<MouseWheel>", lambda ev: _route_scroll(-1.0 if getattr(ev, "delta", 0) > 0 else 1.0), add="+")
+        widget.bind("<Button-4>", lambda _ev: _route_scroll(-1.0), add="+")
+        widget.bind("<Button-5>", lambda _ev: _route_scroll(1.0), add="+")
 
     def _schedule_tooltip(self, widget: tk.Widget, tip: Any) -> None:
         self._hide_tooltip()

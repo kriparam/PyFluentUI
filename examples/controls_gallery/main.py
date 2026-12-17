@@ -84,6 +84,16 @@ from pyfluentui.styling import ThemeManager, TypographyRamp
 from pyfluentui.utilities import CornerRadius, Dock, HorizontalAlignment, Orientation, Thickness
 
 
+class ThemedCard(StackPanel):
+    """Fluent card panel that updates its surface/border colors on theme changes."""
+
+    def on_theme_changed(self) -> None:
+        palette = ThemeManager.instance().palette
+        self.background = palette.card_background
+        self.border_brush = palette.card_border
+        super().on_theme_changed()
+
+
 def make_showcase_card(
     name: str,
     control: Any,
@@ -93,7 +103,7 @@ def make_showcase_card(
 ) -> StackPanel:
     """Reusable gallery card showing control name, live control, properties, state controls, and code."""
     palette = ThemeManager.instance().palette
-    card = StackPanel(
+    card = ThemedCard(
         orientation=Orientation.VERTICAL,
         spacing=8,
         padding=16,
@@ -130,10 +140,12 @@ def make_showcase_card(
     )
     if toggles:
         for lbl, fn in toggles:
-            def _wrapped(action: Callable[[], None] = fn) -> None:
-                action()
-                prop_label.text = f"Properties: {properties_fn()}"
-            actions.add_child(Button(content=lbl, on_click=_wrapped))
+            def _make_handler(action: Callable[[], None] = fn) -> Callable[[], None]:
+                def _run() -> None:
+                    action()
+                    prop_label.text = f"Properties: {properties_fn()}"
+                return _run
+            actions.add_child(Button(content=lbl, on_click=_make_handler()))
     card.add_child(actions)
 
     card.add_child(

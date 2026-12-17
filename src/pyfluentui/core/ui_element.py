@@ -130,9 +130,10 @@ class UIElement(FrameworkElement):
         if self.is_focused == focused:
             return
         self._set_readonly_value(UIElement.is_focused_property, focused)
-        if focused:
+        if focused and reason != "native":
             if self._backend is not None and self._host is not None:
                 self._backend.focus_widget(self._host)
+        if focused:
             self.got_focus_event.raise_event(self, FocusEventArgs(reason=reason))
         else:
             self.lost_focus_event.raise_event(self, FocusEventArgs(reason=reason))

@@ -46,6 +46,52 @@ def test_controls_gallery_all_pages_render() -> None:
     os.name != "nt" and not os.environ.get("DISPLAY"),
     reason="No GUI display available",
 )
+def test_controls_gallery_interactive_click_focus_and_scroll() -> None:
+    gallery = _load_example_module("examples/controls_gallery/main.py", "controls_gallery_interactive")
+    app = Application(theme_mode=ThemeMode.LIGHT)
+    win = gallery.create_gallery_window(app)
+    app.register_window(win, is_primary=True)
+    win.activate()
+    root = win._window_handle.native
+    root.update()
+
+    nav = win.content
+    # Click 'Buttons' in NavigationView
+    nav._host.native.event_generate("<Enter>", x=80, y=100)
+    nav._host.native.event_generate("<ButtonPress-1>", x=80, y=100)
+    nav._host.native.event_generate("<ButtonRelease-1>", x=80, y=100)
+    root.update()
+    assert nav.selected_item.content == "Buttons"
+
+    # Click primary button and 'Toggle Accent' button without focus loop or callback errors
+    btn = nav.content.content.children[0].children[1]
+    clicks: list[int] = []
+    btn.click += lambda: clicks.append(1)
+    btn._host.native.event_generate("<Enter>", x=20, y=16)
+    btn._host.native.event_generate("<ButtonPress-1>", x=20, y=16)
+    btn._host.native.event_generate("<ButtonRelease-1>", x=20, y=16)
+    root.update()
+    assert clicks == [1]
+
+    tog_accent = nav.content.content.children[0].children[3].children[2]
+    tog_accent._host.native.event_generate("<Enter>", x=10, y=10)
+    tog_accent._host.native.event_generate("<ButtonPress-1>", x=10, y=10)
+    tog_accent._host.native.event_generate("<ButtonRelease-1>", x=10, y=10)
+    root.update()
+    assert btn.accent is False
+
+    # Mouse wheel on child widget scrolls ancestor ScrollViewer
+    btn._host.native.event_generate("<Button-5>", x=10, y=10)
+    root.update()
+    assert nav.content.vertical_offset > 0.0
+
+    app.shutdown()
+
+
+@pytest.mark.skipif(
+    os.name != "nt" and not os.environ.get("DISPLAY"),
+    reason="No GUI display available",
+)
 def test_all_example_windows_run() -> None:
     hello = _load_example_module("examples/hello_world/main.py", "hello_main")
     nav_ex = _load_example_module("examples/navigation_app/main.py", "nav_main")
