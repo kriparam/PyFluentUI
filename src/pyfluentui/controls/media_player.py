@@ -111,16 +111,10 @@ class MediaPlayer(Control):
         by = max(0.0, self.actual_height - bar_h)
         canvas.create_rectangle(1.0, by, max(2.0, self.actual_width - 1.0), self.actual_height - 1.0, fill=palette.layer, outline="", tags=("fluent",))
         self._play_rect = Rect(8.0, by + 6.0, 32.0, 32.0)
-        renderer.draw_text_aligned(
-            canvas, "⏸" if self.is_playing else "▶", 8.0, by + 6.0, 32.0, 32.0,
-            color=palette.text_primary, font=make_tk_font(self.font_family, 13, "normal"),
-        )
+        renderer.draw_vector_icon(canvas, "pause" if self.is_playing else "play", 16.0, by + 14.0, 16.0, palette.text_primary)
 
         self._mute_rect = Rect(max(44.0, self.actual_width - 42.0), by + 6.0, 32.0, 32.0)
-        renderer.draw_text_aligned(
-            canvas, "🔇" if self.is_muted else "🔊", self._mute_rect.x, self._mute_rect.y, 32.0, 32.0,
-            color=palette.text_primary, font=make_tk_font(self.font_family, 13, "normal"),
-        )
+        renderer.draw_vector_icon(canvas, "mute" if self.is_muted else "volume", self._mute_rect.x + 8.0, self._mute_rect.y + 8.0, 16.0, palette.text_primary)
 
         sx = 48.0
         sw = max(40.0, self._mute_rect.x - sx - 12.0)

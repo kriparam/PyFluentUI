@@ -119,14 +119,20 @@ class RatingControl(Control):
             pass
 
         active_val = float(self._hover_star) if self._hover_star > 0 else self.value
+        star_pts = (12, 3, 14.7, 9, 21, 9.6, 16.2, 14, 17.6, 20.5, 12, 17.1, 6.4, 20.5, 7.8, 14, 3, 9.6, 9.3, 9)
         for i in range(1, self.max_rating + 1):
             filled = active_val >= i
-            color = palette.accent if filled else palette.text_secondary
-            glyph = "★" if filled else "☆"
-            renderer.draw_text_aligned(
-                canvas, glyph, (i - 1) * self.STAR_PITCH, 0.0, self.STAR_PITCH, self.actual_height,
-                color=color if self.is_enabled else palette.text_disabled,
-                font=make_tk_font(self.font_family, 18, "normal"),
+            color = (palette.accent if filled else palette.text_secondary) if self.is_enabled else palette.text_disabled
+            ox = (i - 1) * self.STAR_PITCH + 3.0
+            oy = (self.actual_height - 20.0) / 2.0
+            scale = 20.0 / 24.0
+            pts = [ox + star_pts[j] * scale if j % 2 == 0 else oy + star_pts[j] * scale for j in range(len(star_pts))]
+            canvas.create_polygon(
+                *pts,
+                fill=color if filled else "",
+                outline=color,
+                width=1.5,
+                tags=("fluent",),
             )
         if self.caption:
             x0 = self.max_rating * self.STAR_PITCH + 6.0

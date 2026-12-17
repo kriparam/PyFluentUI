@@ -197,10 +197,7 @@ class TabView(Control):
             if item.is_closable:
                 close_rect = Rect(rect.right - 24.0, rect.y + 6.0, 20.0, 20.0)
                 self._hit_targets.append((close_rect, "close", idx))
-                renderer.draw_text_aligned(
-                    canvas, "✕", close_rect.x, close_rect.y, close_rect.width, close_rect.height,
-                    color=palette.text_secondary, font=make_tk_font(self.font_family, 10, "normal"),
-                )
+                renderer.draw_vector_icon(canvas, "cancel", close_rect.x + 4.5, close_rect.y + 4.5, 11.0, palette.text_secondary)
             self._hit_targets.append((rect, "select", idx))
             x += tab_w + 2.0
 
@@ -208,10 +205,7 @@ class TabView(Control):
             add_rect = Rect(x + 4.0, 6.0, 28.0, 28.0)
             self._hit_targets.append((add_rect, "add", -1))
             renderer.draw_rounded_rect(canvas, add_rect.x, add_rect.y, add_rect.width, add_rect.height, radius=4.0, fill=palette.subtle_fill_hover, outline="")
-            renderer.draw_text_aligned(
-                canvas, "+", add_rect.x, add_rect.y, add_rect.width, add_rect.height,
-                color=palette.text_primary, font=make_tk_font(self.font_family, 14, "normal"),
-            )
+            renderer.draw_vector_icon(canvas, "add", add_rect.x + 7.0, add_rect.y + 7.0, 14.0, palette.text_primary)
 
 
 for _attr_val in TabView.__dict__.values():

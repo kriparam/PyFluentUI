@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pyfluentui.styling.colors import DARK_PALETTE, FLUENT_TOKENS, LIGHT_PALETTE, ColorPalette, DesignTokens
+from pyfluentui.styling.colors import (
+    DARK_PALETTE,
+    FLUENT_TOKENS,
+    HIGH_CONTRAST_PALETTE,
+    LIGHT_PALETTE,
+    ColorPalette,
+    DesignTokens,
+)
 from pyfluentui.styling.resource_dictionary import ResourceDictionary
 
 
@@ -14,13 +21,17 @@ class ThemeMode(str, Enum):
     LIGHT = "light"
     DARK = "dark"
     SYSTEM = "system"
+    HIGH_CONTRAST = "high_contrast"
 
     @classmethod
     def coerce(cls, value: ThemeMode | str) -> ThemeMode:
         if isinstance(value, cls):
             return value
         if isinstance(value, str):
-            norm = value.strip().lower()
+            norm = value.strip().lower().replace("-", "_")
+            aliases = {"highcontrast": cls.HIGH_CONTRAST}
+            if norm in aliases:
+                return aliases[norm]
             for m in cls:
                 if m.value == norm or m.name.lower() == norm:
                     return m
@@ -45,8 +56,9 @@ class Theme:
 
     @property
     def is_dark(self) -> bool:
-        return self.mode == ThemeMode.DARK
+        return self.mode in {ThemeMode.DARK, ThemeMode.HIGH_CONTRAST}
 
 
 LIGHT_THEME = Theme("FluentLight", ThemeMode.LIGHT, LIGHT_PALETTE)
 DARK_THEME = Theme("FluentDark", ThemeMode.DARK, DARK_PALETTE)
+HIGH_CONTRAST_THEME = Theme("FluentHighContrast", ThemeMode.HIGH_CONTRAST, HIGH_CONTRAST_PALETTE)

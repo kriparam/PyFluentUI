@@ -206,6 +206,13 @@ class ListView(Control):
         self._scroll_offset = max(0.0, min(max_s, self._scroll_offset + dy))
         self.invalidate_visual()
 
+    def _handle_mouse_scroll(self, delta_units: float) -> bool:
+        max_s = max(0.0, len(self.items) * self.ROW_HEIGHT - self.actual_height + 8.0)
+        if max_s <= 0:
+            return False
+        self._scroll(delta_units * 36.0)
+        return True
+
     def _index_at(self, px: float, py: float) -> int:
         idx = int((py - 4.0 + self._scroll_offset) // self.ROW_HEIGHT)
         return idx if 0 <= idx < len(self.items) else -1

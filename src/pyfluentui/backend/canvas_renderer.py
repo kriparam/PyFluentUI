@@ -14,7 +14,7 @@ def rounded_rect_points(
     x2: float,
     y2: float,
     radius: CornerRadius | float,
-    steps: int = 8,
+    steps: int = 12,
 ) -> list[float]:
     """Generate polygon points for a geometrically accurate rounded rectangle."""
     if isinstance(radius, (int, float)):
@@ -263,3 +263,107 @@ class CanvasRenderer:
             joinstyle="round",
             tags=("fluent",),
         )
+
+    def draw_elevation_shadow(
+        self,
+        canvas: Any,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+        radius: CornerRadius | float = 6.0,
+        shadow_color: str = "#e2e2e2",
+        layers: int = 2,
+    ) -> None:
+        """Draw subtle bottom/outer Fluent elevation shadow approximation."""
+        if width <= 4 or height <= 4:
+            return
+        for i in range(layers, 0, -1):
+            self.draw_rounded_rect(
+                canvas,
+                x + 0.5 * i,
+                y + 1.0 * i,
+                max(1.0, width - 1.0 * i),
+                max(1.0, height),
+                radius=radius,
+                fill="",
+                outline=shadow_color,
+                outline_width=1.0,
+            )
+
+    def draw_vector_icon(
+        self,
+        canvas: Any,
+        symbol_or_source: Any,
+        x: float,
+        y: float,
+        size: float,
+        color: str,
+    ) -> None:
+        """Draw a crisp 24x24 normalized vector icon at (x, y) scaled to size."""
+        from pyfluentui.icons.icon_registry import IconRegistry
+        from pyfluentui.icons.icon_source import FontIconSource, PathIconSource, Symbol, VectorIconSource
+
+        resolved = symbol_or_source
+        if isinstance(symbol_or_source, (Symbol, str)):
+            resolved = IconRegistry.instance().resolve(symbol_or_source)
+        elif hasattr(symbol_or_source, "symbol"):
+            resolved = IconRegistry.instance().resolve(symbol_or_source.symbol)
+
+        scale = size / 24.0
+        if isinstance(resolved, VectorIconSource):
+            for prim in resolved.primitives:
+                pts = [
+                    (x + prim.coords[i] * scale) if i % 2 == 0 else (y + prim.coords[i] * scale)
+                    for i in range(len(prim.coords))
+                ]
+                if prim.kind == "line" and len(pts) >= 4:
+                    canvas.create_line(
+                        *pts, fill=color, width=max(1.2, prim.stroke_width * scale),
+                        capstyle="round", joinstyle="round", tags=("fluent",),
+                    )
+                elif prim.kind == "rect" and len(pts) == 4:
+                    canvas.create_rectangle(
+                        *pts,
+                        fill=color if prim.filled else "",
+                        outline="" if prim.filled else color,
+                        width=0 if prim.filled else max(1.2, prim.stroke_width * scale),
+                        tags=("fluent",),
+                    )
+                elif prim.kind == "oval" and len(pts) == 4:
+                    canvas.create_oval(
+                        *pts,
+                        fill=color if prim.filled else "",
+                        outline="" if prim.filled else color,
+                        width=0 if prim.filled else max(1.2, prim.stroke_width * scale),
+                        tags=("fluent",),
+                    )
+                elif prim.kind == "polygon" and len(pts) >= 6:
+                    canvas.create_polygon(
+                        *pts,
+                        fill=color if prim.filled else "",
+                        outline="" if prim.filled else color,
+                        width=0 if prim.filled else max(1.2, prim.stroke_width * scale),
+                        tags=("fluent",),
+                    )
+            return
+
+        if isinstance(resolved, PathIconSource) and len(resolved.points) >= 2:
+            flat: list[float] = []
+            for px, py in resolved.points:
+                flat.extend([x + px * scale, y + py * scale])
+            if resolved.closed and len(resolved.points) >= 3:
+                canvas.create_polygon(*flat, fill=color, outline="", tags=("fluent",))
+            else:
+                canvas.create_line(*flat, fill=color, width=max(1.2, resolved.stroke_width * scale), capstyle="round", tags=("fluent",))
+            return
+
+        if isinstance(resolved, FontIconSource):
+            canvas.create_text(
+                x + size / 2.0,
+                y + size / 2.0,
+                text=resolved.glyph,
+                fill=color,
+                anchor="center",
+                tags=("fluent",),
+            )

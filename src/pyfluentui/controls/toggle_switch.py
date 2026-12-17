@@ -11,7 +11,7 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
-from pyfluentui.styling.animations import PropertyAnimation
+from pyfluentui.rendering import AnimationManager
 from pyfluentui.styling.brushes import resolve_brush_color
 from pyfluentui.styling.typography import make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Size, VerticalAlignment
@@ -60,7 +60,7 @@ class ToggleSwitch(Control):
         if "cursor" not in kwargs:
             kwargs["cursor"] = "hand"
         self._knob_pos: float = 1.0 if is_on else 0.0
-        self._anim: PropertyAnimation | None = None
+        self._anim_mgr = AnimationManager()
         super().__init__(
             header=header,
             is_on=is_on,
@@ -73,14 +73,12 @@ class ToggleSwitch(Control):
         target = 1.0 if new_val else 0.0
         if self._backend is not None and self._host is not None:
             start = self._knob_pos
-            if self._anim is not None:
-                self._anim.cancel()
-            self._anim = PropertyAnimation(
-                duration_ms=110,
+            self._anim_mgr.start(
+                "knob",
+                duration_ms=120,
                 on_frame=lambda p: self._update_knob(start + (target - start) * p),
                 scheduler=self._backend.invoke_after,
             )
-            self._anim.start()
         else:
             self._knob_pos = target
         self.toggled(RoutedEventArgs(source=self, original_source=self))

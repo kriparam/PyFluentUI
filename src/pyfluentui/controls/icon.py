@@ -61,12 +61,10 @@ class SymbolIcon(IconElement):
         if isinstance(resolved, PathIconSource):
             _draw_path_points(canvas, resolved.points, self.actual_width, self.actual_height, fg, resolved.closed, resolved.stroke_width)
             return
-        glyph = IconRegistry.instance().get_glyph(self.symbol)
-        renderer.draw_text_aligned(
-            canvas, glyph, 0.0, 0.0, self.actual_width, self.actual_height,
-            color=fg, font=make_tk_font(self.font_family, self.font_size, "normal"),
-            h_align=HorizontalAlignment.CENTER, v_align=VerticalAlignment.CENTER,
-        )
+        size = max(10.0, min(self.actual_width, self.actual_height) - 2.0)
+        ix = (self.actual_width - size) / 2.0
+        iy = (self.actual_height - size) / 2.0
+        renderer.draw_vector_icon(canvas, self.symbol, ix, iy, size, fg)
 
 
 class FontIcon(IconElement):

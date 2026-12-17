@@ -36,7 +36,9 @@ from pyfluentui.controls.menu_flyout import (
 from pyfluentui.controls.navigation_view import (
     NavigationView,
     NavigationViewItem,
+    NavigationViewItemHeader,
     NavigationViewItemInvokedEventArgs,
+    NavigationViewItemSeparator,
     NavigationViewPaneDisplayMode,
     NavigationViewSelectionChangedEventArgs,
 )
@@ -111,7 +113,9 @@ __all__ = [
     "MenuFlyoutSeparator",
     "NavigationView",
     "NavigationViewItem",
+    "NavigationViewItemHeader",
     "NavigationViewItemInvokedEventArgs",
+    "NavigationViewItemSeparator",
     "NavigationViewPaneDisplayMode",
     "NavigationViewSelectionChangedEventArgs",
     "NumberBox",

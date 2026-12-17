@@ -76,17 +76,17 @@ class AppBarButton(ButtonBase):
         )
         fg = palette.text_disabled if not self.is_enabled else palette.text_primary
         renderer.draw_rounded_rect(canvas, 2.0, 2.0, max(1.0, self.actual_width - 4.0), max(1.0, self.actual_height - 4.0), radius=4.0, fill=fill, outline="")
-        glyph = self._glyph()
         if self.is_compact or not self.label:
-            renderer.draw_text_aligned(
-                canvas, glyph or self.label, 0.0, 0.0, self.actual_width, self.actual_height,
-                color=fg, font=make_tk_font(self.font_family, 15, "normal"),
-            )
+            if self.icon:
+                renderer.draw_vector_icon(canvas, self.icon, (self.actual_width - 18.0) / 2.0, (self.actual_height - 18.0) / 2.0, 18.0, fg)
+            else:
+                renderer.draw_text_aligned(
+                    canvas, self.label, 0.0, 0.0, self.actual_width, self.actual_height,
+                    color=fg, font=make_tk_font(self.font_family, 14, "normal"),
+                )
         else:
-            renderer.draw_text_aligned(
-                canvas, glyph, 0.0, 4.0, self.actual_width, 24.0,
-                color=fg, font=make_tk_font(self.font_family, 15, "normal"),
-            )
+            if self.icon:
+                renderer.draw_vector_icon(canvas, self.icon, (self.actual_width - 16.0) / 2.0, 8.0, 16.0, fg)
             renderer.draw_text_aligned(
                 canvas, self.label, 2.0, 28.0, self.actual_width - 4.0, 22.0,
                 color=fg, font=make_tk_font(self.font_family, 11, "normal"),

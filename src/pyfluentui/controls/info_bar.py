@@ -130,12 +130,12 @@ class InfoBar(Control):
             pass
 
         sev_map = {
-            InfoBarSeverity.INFORMATIONAL: (palette.info_background, palette.system_info, "i"),
-            InfoBarSeverity.SUCCESS: (palette.success_background, palette.system_success, "✓"),
-            InfoBarSeverity.WARNING: (palette.warning_background, palette.system_warning, "!"),
-            InfoBarSeverity.ERROR: (palette.error_background, palette.system_error, "✕"),
+            InfoBarSeverity.INFORMATIONAL: (palette.info_background, palette.system_info, "info"),
+            InfoBarSeverity.SUCCESS: (palette.success_background, palette.system_success, "accept"),
+            InfoBarSeverity.WARNING: (palette.warning_background, palette.system_warning, "warning"),
+            InfoBarSeverity.ERROR: (palette.error_background, palette.system_error, "cancel"),
         }
-        bg, badge_color, badge_glyph = sev_map[self.severity]
+        bg, badge_color, badge_icon = sev_map[self.severity]
         renderer.draw_rounded_rect(
             canvas, 0.0, 0.0, self.actual_width, self.actual_height,
             radius=self.corner_radius, fill=bg, outline=palette.border, outline_width=1.0,
@@ -144,7 +144,12 @@ class InfoBar(Control):
         # Severity circular badge
         bx, by = 22.0, self.actual_height / 2.0
         canvas.create_oval(bx - 9, by - 9, bx + 9, by + 9, fill=badge_color, outline="", tags=("fluent",))
-        canvas.create_text(bx, by, text=badge_glyph, fill=palette.text_on_accent, font=make_tk_font(self.font_family, 10, "bold"), tags=("fluent",))
+        if self.severity == InfoBarSeverity.INFORMATIONAL:
+            renderer.draw_text_aligned(canvas, "i", bx - 9, by - 9, 18, 18, color=palette.text_on_accent, font=make_tk_font(self.font_family, 11, "bold"))
+        elif self.severity == InfoBarSeverity.WARNING:
+            renderer.draw_text_aligned(canvas, "!", bx - 9, by - 9, 18, 18, color=palette.text_on_accent, font=make_tk_font(self.font_family, 11, "bold"))
+        else:
+            renderer.draw_vector_icon(canvas, badge_icon, bx - 5.5, by - 5.5, 11.0, palette.text_on_accent)
 
         text_x = 42.0
         right_pad = 36.0 if self.is_closable else 12.0
@@ -165,11 +170,7 @@ class InfoBar(Control):
                 h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
             )
         if self.is_closable:
-            canvas.create_text(
-                self.actual_width - 18.0, self.actual_height / 2.0,
-                text="✕", fill=palette.text_secondary, font=make_tk_font(self.font_family, 11, "normal"),
-                tags=("fluent",),
-            )
+            renderer.draw_vector_icon(canvas, "cancel", self.actual_width - 24.0, self.actual_height / 2.0 - 6.0, 12.0, palette.text_secondary)
 
 
 for _attr_val in InfoBar.__dict__.values():

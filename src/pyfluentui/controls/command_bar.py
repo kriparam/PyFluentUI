@@ -105,9 +105,8 @@ class CommandBar(Control):
                 x += cmd.width
         if self.secondary_commands:
             self._more_rect = Rect(max(0.0, self.actual_width - 36.0), 6.0, 30.0, max(24.0, self.actual_height - 12.0))
-            renderer.draw_text_aligned(
-                canvas, "⋯", self._more_rect.x, self._more_rect.y, self._more_rect.width, self._more_rect.height,
-                color=palette.text_primary, font=make_tk_font(self.font_family, 14, "normal"),
+            renderer.draw_vector_icon(
+                canvas, "more", self._more_rect.x + 7.0, self._more_rect.y + (self._more_rect.height - 16.0) / 2.0, 16.0, palette.text_primary
             )
         else:
             self._more_rect = None

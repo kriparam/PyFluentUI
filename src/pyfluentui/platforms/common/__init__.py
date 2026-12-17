@@ -1,0 +1,41 @@
+"""Common platform exports."""
+
+from pyfluentui.platforms.common.interfaces import (
+    DefaultPlatformWindow,
+    PlatformAccessibility,
+    PlatformCapabilities,
+    PlatformClipboard,
+    PlatformDispatcher,
+    PlatformDpiProvider,
+    PlatformFileDialog,
+    PlatformFontProvider,
+    PlatformInputProvider,
+    PlatformProvider,
+    PlatformSystemTheme,
+    PlatformWindow,
+    PlatformWindowEffects,
+    TkinterClipboard,
+    TkinterDispatcher,
+    TkinterFileDialog,
+    pick_installed_font,
+)
+
+__all__ = [
+    "DefaultPlatformWindow",
+    "PlatformAccessibility",
+    "PlatformCapabilities",
+    "PlatformClipboard",
+    "PlatformDispatcher",
+    "PlatformDpiProvider",
+    "PlatformFileDialog",
+    "PlatformFontProvider",
+    "PlatformInputProvider",
+    "PlatformProvider",
+    "PlatformSystemTheme",
+    "PlatformWindow",
+    "PlatformWindowEffects",
+    "TkinterClipboard",
+    "TkinterDispatcher",
+    "TkinterFileDialog",
+    "pick_installed_font",
+]

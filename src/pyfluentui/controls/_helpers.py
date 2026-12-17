@@ -15,7 +15,7 @@ from pyfluentui.events.routed_event import RoutedEvent, RoutingStrategy
 from pyfluentui.styling.brushes import resolve_brush_color
 from pyfluentui.styling.theme_manager import ThemeManager
 from pyfluentui.styling.typography import make_tk_font
-from pyfluentui.utilities.geometry import CornerRadius, Size, Thickness
+from pyfluentui.utilities.geometry import CornerRadius, HorizontalAlignment, Size, Thickness
 from pyfluentui.utilities.helpers import adjust_luminance
 from pyfluentui.utilities.validation import coerce_bool
 
@@ -76,13 +76,17 @@ def resolve_interactive_colors(
     control: Control,
     accent_style: bool = False,
     checked: bool = False,
+    variant: str = "default",
 ) -> tuple[str, str, str, str | None]:
     """Resolve (fill, border, text_color, elevation_border) for current VisualState."""
     palette = ThemeManager.instance().palette
     state = control.current_visual_state
-    use_accent = accent_style or checked
+    use_accent = accent_style or checked or variant == "accent"
+    parent_bg = resolve_parent_background(control)
 
     if state == VisualState.DISABLED:
+        if variant == "subtle":
+            return parent_bg, parent_bg, palette.text_disabled, None
         fill = palette.accent_disabled if use_accent else palette.control_fill_disabled
         border = palette.border
         fg = palette.text_disabled
@@ -98,6 +102,28 @@ def resolve_interactive_colors(
             fill = base_fill
         fg = resolve_brush_color(control.foreground, palette.text_on_accent)
         border = resolve_brush_color(control.border_brush, fill)
+        return fill, border, fg, None
+
+    if variant == "subtle":
+        if state == VisualState.PRESSED:
+            fill = palette.subtle_fill_pressed
+        elif state == VisualState.POINTER_OVER:
+            fill = palette.subtle_fill_hover
+        else:
+            fill = resolve_brush_color(control.background, parent_bg)
+        border = resolve_brush_color(control.border_brush, fill)
+        fg = resolve_brush_color(control.foreground, palette.text_primary)
+        return fill, border, fg, None
+
+    if variant == "outline":
+        if state == VisualState.PRESSED:
+            fill = palette.subtle_fill_pressed
+        elif state == VisualState.POINTER_OVER:
+            fill = palette.subtle_fill_hover
+        else:
+            fill = resolve_brush_color(control.background, parent_bg)
+        border = resolve_brush_color(control.border_brush, palette.accent if state in {VisualState.POINTER_OVER, VisualState.PRESSED} else palette.control_border)
+        fg = resolve_brush_color(control.foreground, palette.accent if state == VisualState.NORMAL else palette.text_primary)
         return fill, border, fg, None
 
     base_fill = resolve_brush_color(control.background, palette.control_fill)
@@ -125,6 +151,18 @@ class ButtonBase(Control):
         object,
         PropertyMetadata(default_value="", affects_measure=True, affects_render=True),
     )
+    icon_property = DependencyProperty.register(
+        "icon",
+        Any,
+        object,
+        PropertyMetadata(default_value=None, affects_measure=True, affects_render=True),
+    )
+    variant_property = DependencyProperty.register(
+        "variant",
+        str,
+        object,
+        PropertyMetadata(default_value="default", affects_render=True),
+    )
     command_property = DependencyProperty.register(
         "command",
         Any,
@@ -148,6 +186,8 @@ class ButtonBase(Control):
     )
 
     content: Any = content_property  # type: ignore[assignment]
+    icon: Any = icon_property  # type: ignore[assignment]
+    variant: str = variant_property  # type: ignore[assignment]
     command: ICommand | None = command_property  # type: ignore[assignment]
     command_parameter: Any = command_parameter_property  # type: ignore[assignment]
     accent: bool = accent_property  # type: ignore[assignment]
@@ -206,9 +246,11 @@ class ButtonBase(Control):
         text_size = measure_text_with_backend(
             self, text, self.font_family, self.font_size, self.font_weight
         )
+        icon_w = 20.0 if self.icon else 0.0
+        icon_gap = 6.0 if (self.icon and text) else 0.0
         return Size(
-            max(32.0, text_size.width + pad.horizontal + 4.0),
-            max(32.0, text_size.height + pad.vertical + 2.0),
+            max(32.0, text_size.width + icon_w + icon_gap + pad.horizontal + 4.0),
+            max(32.0, max(18.0 if self.icon else 0.0, text_size.height) + pad.vertical + 2.0),
         )
 
     def render_control(self, backend: Any, host: Any) -> None:
@@ -216,7 +258,9 @@ class ButtonBase(Control):
         if renderer is None:
             return
         palette = self.theme_palette
-        fill, border, fg, elev = resolve_interactive_colors(self, accent_style=self.accent)
+        fill, border, fg, elev = resolve_interactive_colors(
+            self, accent_style=self.accent, variant=self.variant
+        )
         parent_bg = resolve_parent_background(self)
         renderer.draw_fluent_surface(
             host.native,
@@ -225,7 +269,7 @@ class ButtonBase(Control):
             fill=fill,
             border_color=border,
             corner_radius=self.corner_radius,
-            border_thickness=self.border_thickness,
+            border_thickness=0.0 if self.variant == "subtle" and not self._is_pointer_over else self.border_thickness,
             elevation_bottom_color=elev,
             focus_stroke_color=palette.focus_stroke,
             is_focused=self.is_focused,
@@ -233,18 +277,49 @@ class ButtonBase(Control):
         )
         text = "" if self.content is None else str(self.content)
         pad = self.padding
-        renderer.draw_text_aligned(
-            host.native,
-            text=text,
-            x=pad.left,
-            y=pad.top,
-            width=max(0.0, self.actual_width - pad.horizontal),
-            height=max(0.0, self.actual_height - pad.vertical),
-            color=fg,
-            font=make_tk_font(self.font_family, self.font_size, self.font_weight),
-            h_align=self.horizontal_content_alignment,
-            v_align=self.vertical_content_alignment,
-        )
+        inner_x = pad.left
+        inner_w = max(0.0, self.actual_width - pad.horizontal)
+        if self.icon:
+            icon_size = 15.0
+            if text:
+                tw = measure_text_with_backend(self, text, self.font_family, self.font_size, self.font_weight).width
+                group_w = icon_size + 6.0 + tw
+                start_x = pad.left + max(0.0, (inner_w - group_w) / 2.0)
+                renderer.draw_vector_icon(host.native, self.icon, start_x, (self.actual_height - icon_size) / 2.0, icon_size, fg)
+                renderer.draw_text_aligned(
+                    host.native,
+                    text=text,
+                    x=start_x + icon_size + 6.0,
+                    y=pad.top,
+                    width=max(0.0, tw + 4.0),
+                    height=max(0.0, self.actual_height - pad.vertical),
+                    color=fg,
+                    font=make_tk_font(self.font_family, self.font_size, self.font_weight),
+                    h_align=HorizontalAlignment.LEFT,
+                    v_align=self.vertical_content_alignment,
+                )
+            else:
+                renderer.draw_vector_icon(
+                    host.native,
+                    self.icon,
+                    (self.actual_width - icon_size) / 2.0,
+                    (self.actual_height - icon_size) / 2.0,
+                    icon_size,
+                    fg,
+                )
+        else:
+            renderer.draw_text_aligned(
+                host.native,
+                text=text,
+                x=inner_x,
+                y=pad.top,
+                width=inner_w,
+                height=max(0.0, self.actual_height - pad.vertical),
+                color=fg,
+                font=make_tk_font(self.font_family, self.font_size, self.font_weight),
+                h_align=self.horizontal_content_alignment,
+                v_align=self.vertical_content_alignment,
+            )
 
 
 for _attr_val in ButtonBase.__dict__.values():

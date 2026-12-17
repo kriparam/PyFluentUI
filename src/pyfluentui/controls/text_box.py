@@ -423,18 +423,14 @@ class TextBox(Control):
 
         # Clear button
         if show_clear:
-            cx = self.actual_width - 15.0
-            cy = box_y + box_h / 2.0
-            clear_tag = "fluent_clear"
-            canvas.create_text(
-                cx,
-                cy,
-                text="✕",
-                fill=palette.text_secondary,
-                font=make_tk_font(self.font_family, 10, "normal"),
-                tags=("fluent", clear_tag),
+            cx = self.actual_width - 21.0
+            cy = box_y + box_h / 2.0 - 6.0
+            renderer.draw_vector_icon(canvas, "cancel", cx, cy, 12.0, palette.text_secondary)
+            clear_hit = canvas.create_rectangle(
+                self.actual_width - 28.0, box_y + 2.0, self.actual_width - 2.0, box_y + box_h - 2.0,
+                fill="", outline="", tags=("fluent", "fluent_clear"),
             )
-            canvas.tag_bind(clear_tag, "<Button-1>", lambda _e: self.clear())
+            canvas.tag_bind(clear_hit, "<Button-1>", lambda _e: self.clear())
 
         if self.description:
             renderer.draw_text_aligned(

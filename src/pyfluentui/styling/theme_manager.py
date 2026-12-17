@@ -1,4 +1,4 @@
-"""Centralized ThemeManager for Light, Dark, and System theme switching."""
+"""Centralized ThemeManager for Light, Dark, HighContrast, and System theme switching."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ from typing import ClassVar
 
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs
+from pyfluentui.platforms import get_platform
 from pyfluentui.styling.resource_dictionary import ResourceDictionary
-from pyfluentui.styling.theme import DARK_THEME, LIGHT_THEME, Theme, ThemeMode
-from pyfluentui.utilities.dpi import detect_windows_dark_mode
+from pyfluentui.styling.theme import DARK_THEME, HIGH_CONTRAST_THEME, LIGHT_THEME, Theme, ThemeMode
 
 
 class ThemeChangedEventArgs(EventArgs):
@@ -61,7 +61,7 @@ class ThemeManager:
         return self._resources
 
     def set_theme(self, mode: ThemeMode | str) -> Theme:
-        """Switch the active theme mode (light, dark, or system) and notify subscribers."""
+        """Switch the active theme mode (light, dark, high_contrast, or system)."""
         coerced = ThemeMode.coerce(mode)
         self._requested_mode = coerced
         resolved = self._resolve_theme(coerced)
@@ -84,5 +84,11 @@ class ThemeManager:
             return DARK_THEME
         if mode == ThemeMode.LIGHT:
             return LIGHT_THEME
-        is_dark = detect_windows_dark_mode()
-        return DARK_THEME if is_dark else LIGHT_THEME
+        if mode == ThemeMode.HIGH_CONTRAST:
+            return HIGH_CONTRAST_THEME
+        is_dark = get_platform().system_theme.is_dark_mode()
+        return DARK_THEME if is_dark else LIGHT_PALETTE_OR_THEME()
+
+
+def LIGHT_PALETTE_OR_THEME() -> Theme:
+    return LIGHT_THEME

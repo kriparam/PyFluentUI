@@ -12,8 +12,15 @@ from pyfluentui.backend.canvas_renderer import CanvasRenderer
 from pyfluentui.backend.ttk_renderer import TtkRenderer
 from pyfluentui.core.exceptions import BackendError
 from pyfluentui.events.input_events import KeyEventArgs, PointerButton, PointerEventArgs
+from pyfluentui.platforms import get_platform
+from pyfluentui.rendering import ImageRenderer, Renderer
 from pyfluentui.styling.theme_manager import ThemeManager
-from pyfluentui.utilities.dpi import apply_windows_titlebar_theme, enable_high_dpi_awareness
+from pyfluentui.styling.typography import make_tk_font, resolve_font_family
+from pyfluentui.utilities.dpi import (
+    apply_windows_titlebar_theme,
+    enable_high_dpi_awareness,
+    set_available_font_families,
+)
 from pyfluentui.utilities.geometry import Point, Rect, Size
 
 
@@ -23,10 +30,21 @@ class TkinterBackend(Backend):
     def __init__(self) -> None:
         self._root: tk.Tk | None = None
         self._canvas_renderer = CanvasRenderer()
+        self._render_engine = Renderer(self._canvas_renderer)
+        self._image_cache = ImageRenderer()
         self._ttk_renderer = TtkRenderer()
         self._font_cache: dict[tuple[str, int, str], tkfont.Font] = {}
         self._tooltip_win: tk.Toplevel | None = None
         self._tooltip_job: str | None = None
+        self._fonts_discovered = False
+
+    def _discover_fonts(self) -> None:
+        if not self._fonts_discovered and self._root is not None:
+            try:
+                set_available_font_families(set(tkfont.families(self._root)))
+                self._fonts_discovered = True
+            except Exception:
+                pass
 
     @property
     def renderer(self) -> CanvasRenderer:
@@ -49,12 +67,15 @@ class TkinterBackend(Backend):
         if self._root is None and is_primary:
             native = tk.Tk()
             self._root = native
+            self._discover_fonts()
         elif self._root is None:
             native = tk.Tk()
             self._root = native
+            self._discover_fonts()
             is_primary = True
         else:
             native = tk.Toplevel(self._root)
+            self._discover_fonts()
 
         native.title(title)
         native.geometry(f"{max(1, int(round(width)))}x{max(1, int(round(height)))}")
@@ -201,6 +222,7 @@ class TkinterBackend(Backend):
                 bg=palette.background,
                 bd=0,
                 highlightthickness=0,
+                takefocus=0,
                 **options,
             )
 
@@ -301,9 +323,9 @@ class TkinterBackend(Backend):
         widget.bind("<KeyRelease>", _on_key_release, add="+")
         widget.bind("<FocusIn>", _on_focus_in, add="+")
         widget.bind("<FocusOut>", _on_focus_out, add="+")
-        widget.bind("<MouseWheel>", lambda ev: _route_scroll(-1.0 if getattr(ev, "delta", 0) > 0 else 1.0), add="+")
-        widget.bind("<Button-4>", lambda _ev: _route_scroll(-1.0), add="+")
-        widget.bind("<Button-5>", lambda _ev: _route_scroll(1.0), add="+")
+        widget.bind("<MouseWheel>", lambda ev: _route_scroll(get_platform().input_provider.normalize_scroll_delta(getattr(ev, "delta", 0))), add="+")
+        widget.bind("<Button-4>", lambda _ev: _route_scroll(get_platform().input_provider.normalize_scroll_delta(0, True, 4)), add="+")
+        widget.bind("<Button-5>", lambda _ev: _route_scroll(get_platform().input_provider.normalize_scroll_delta(0, True, 5)), add="+")
 
     def _schedule_tooltip(self, widget: tk.Widget, tip: Any) -> None:
         self._hide_tooltip()
@@ -330,7 +352,7 @@ class TkinterBackend(Backend):
                     bd=1,
                     padx=8,
                     pady=4,
-                    font=("Segoe UI" if widget.tk.call("tk", "windowingsystem") == "win32" else "TkDefaultFont", 9),
+                    font=make_tk_font(None, 12.0, "normal"),
                 )
                 lbl.pack()
                 self._tooltip_win = tw
@@ -407,18 +429,16 @@ class TkinterBackend(Backend):
             pass
 
     def _get_font(self, font_family: str, font_size: float, font_weight: str) -> tkfont.Font:
-        size = max(6, int(round(font_size)))
-        norm_weight = (font_weight or "normal").strip().lower()
-        tk_weight = "bold" if norm_weight in {"bold", "semibold", "medium", "extrabold", "black"} else "normal"
-        key = (font_family, size, tk_weight)
+        if self._root is None:
+            self._root = tk.Tk()
+            self._root.withdraw()
+        self._discover_fonts()
+        resolved_fam, px_size, tk_weight = make_tk_font(font_family, font_size, font_weight)
+        key = (resolved_fam, px_size, tk_weight)
         cached = self._font_cache.get(key)
         if cached is not None:
             return cached
-        if self._root is None:
-            # Create hidden temporary root if measure_text is called before Window creation
-            self._root = tk.Tk()
-            self._root.withdraw()
-        font = tkfont.Font(root=self._root, family=font_family, size=size, weight=tk_weight)
+        font = tkfont.Font(root=self._root, family=resolved_fam, size=px_size, weight=tk_weight)
         self._font_cache[key] = font
         return font
 

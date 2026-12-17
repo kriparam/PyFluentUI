@@ -68,12 +68,19 @@ class Panel(UIElement):
             affects_render=True,
         ),
     )
+    elevation_property = DependencyProperty.register(
+        "elevation",
+        int,
+        object,
+        PropertyMetadata(default_value=0, affects_render=True),
+    )
 
     background: Brush | None = background_property  # type: ignore[assignment]
     border_brush: Brush | None = border_brush_property  # type: ignore[assignment]
     border_thickness: Thickness = border_thickness_property  # type: ignore[assignment]
     padding: Thickness = padding_property  # type: ignore[assignment]
     corner_radius: CornerRadius = corner_radius_property  # type: ignore[assignment]
+    elevation: int = elevation_property  # type: ignore[assignment]
 
     def __init__(self, children: Iterable[FrameworkElement] | None = None, **kwargs: Any) -> None:
         if "focusable" not in kwargs:
@@ -138,17 +145,22 @@ class Panel(UIElement):
             except Exception:
                 pass
             if self.background is not None or self.border_thickness.left > 0:
-                border = resolve_brush_color(self.border_brush, self.theme_palette.border if hasattr(self, "theme_palette") else "#e0e0e0")
                 from pyfluentui.styling.theme_manager import ThemeManager
 
-                if self.border_brush is None:
-                    border = ThemeManager.instance().palette.card_border
+                palette = ThemeManager.instance().palette
+                border = resolve_brush_color(self.border_brush, palette.card_border)
+                if self.elevation > 0 and hasattr(renderer, "draw_elevation_shadow"):
+                    renderer.draw_elevation_shadow(
+                        canvas, 0.0, 0.0, max(1.0, self.actual_width - 1.0), max(1.0, self.actual_height - 1.0),
+                        radius=self.corner_radius, shadow_color=palette.shadow_subtle, layers=min(3, self.elevation),
+                    )
+                pad_s = 1.0 if self.elevation > 0 else 0.0
                 renderer.draw_rounded_rect(
                     canvas,
                     0.0,
                     0.0,
-                    self.actual_width,
-                    self.actual_height,
+                    max(1.0, self.actual_width - pad_s),
+                    max(1.0, self.actual_height - pad_s),
                     radius=self.corner_radius,
                     fill=bg,
                     outline=border if self.border_thickness.left > 0 else "",
