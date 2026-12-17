@@ -275,12 +275,16 @@ class FrameworkElement(DependencyObject):
         """Set logical/visual parent and propagate Window/Backend attachment."""
         if self._parent is parent:
             return
+        old_dc = self.data_context
         old_parent = self._parent
         self._parent = parent
         if parent is not None and parent._backend is not None:
             self._attach_tree(parent._backend, parent._window)
         elif parent is None and old_parent is not None and self._backend is not None:
             self._detach_tree()
+        new_dc = self.data_context
+        if old_dc is not new_dc and FrameworkElement.data_context_property not in self._local_values:
+            self._on_dependency_property_changed(FrameworkElement.data_context_property, old_dc, new_dc)
         if parent is not None:
             self.invalidate_measure()
 

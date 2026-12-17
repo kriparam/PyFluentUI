@@ -28,13 +28,15 @@
 - Verified with unit tests and real-Tkinter integration tests (35/35 passing).
 
 ## Phase 6 — Data Binding, MVVM, Navigation & Icons
-- **Status**: `IN_PROGRESS`
+- **Status**: `VERIFIED`
+- Implemented `Binding`, `BindingMode` (`OneWay`, `TwoWay`, `OneTime`, `OneWayToSource`), `ObservableObject`, `ObservableCollection`, `IValueConverter` (`BoolToVisibilityConverter`, `InverseBoolConverter`, `StringFormatConverter`, `NullToVisibilityConverter`), `ViewModel`, `RelayCommand`, `ViewModelLocator`, `Page`, `NavigationFrame`, `NavigationService`.
 
 ## Phase 7 — XAML-like Declarative UI
-- **Status**: `NOT_STARTED`
+- **Status**: `VERIFIED`
+- Implemented safe `XamlLoader` / `load_xaml` with allowlisted types, attached properties, `{StaticResource}`, `{Binding}`, event wiring, and DTD/ENTITY rejection (40/40 tests passing).
 
 ## Phase 8 — Controls Gallery & Examples
-- **Status**: `NOT_STARTED`
+- **Status**: `IN_PROGRESS`
 
 ## Phase 9 — Quality, Documentation & Distribution
 - **Status**: `NOT_STARTED`

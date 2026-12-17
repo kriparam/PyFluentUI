@@ -12,11 +12,11 @@ Status values: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `VERIFIED`
 | Basic Controls (17 controls) | `VERIFIED` | Phase 2 complete |
 | Layout Engine (8 panels + `Panel` base) | `VERIFIED` | Phase 3 complete |
 | Fluent Styling, Themes, Resources, Animations | `VERIFIED` | Phase 4 complete |
-| Advanced Controls (31 controls) | `NOT_STARTED` | Phase 5 |
-| Data Binding & `ObservableCollection` | `NOT_STARTED` | Phase 6 |
-| MVVM (`ViewModel`, `RelayCommand`, `ViewModelLocator`) | `NOT_STARTED` | Phase 6 |
-| Navigation (`NavigationFrame`, `Page`, `NavigationService`) | `NOT_STARTED` | Phase 6 |
-| Icon System (`IconSource`, `IconRegistry`) | `NOT_STARTED` | Phase 6 |
-| Declarative XML / XAML-like Parser | `NOT_STARTED` | Phase 7 |
+| Advanced Controls (31 controls) | `VERIFIED` | Phase 5 complete |
+| Data Binding & `ObservableCollection` | `VERIFIED` | Phase 6 complete |
+| MVVM (`ViewModel`, `RelayCommand`, `ViewModelLocator`) | `VERIFIED` | Phase 6 complete |
+| Navigation (`NavigationFrame`, `Page`, `NavigationService`) | `VERIFIED` | Phase 6 complete |
+| Icon System (`IconSource`, `IconRegistry`) | `VERIFIED` | Phase 5 complete |
+| Declarative XML / XAML-like Parser | `VERIFIED` | Phase 7 complete |
 | Controls Gallery & Examples | `NOT_STARTED` | Phase 8 |
 | Documentation & Packaging | `NOT_STARTED` | Phase 9 |

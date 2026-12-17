@@ -87,9 +87,7 @@ class Window(DependencyObject):
     icon_property = DependencyProperty.register(
         "icon", str, object, PropertyMetadata(default_value=None)
     )
-    data_context_property = DependencyProperty.register(
-        "data_context", Any, object, PropertyMetadata(default_value=None, inherits=True)
-    )
+    data_context_property = FrameworkElement.data_context_property
     resources_property = DependencyProperty.register(
         "resources", ResourceDictionary, object, PropertyMetadata(default_factory=ResourceDictionary)
     )

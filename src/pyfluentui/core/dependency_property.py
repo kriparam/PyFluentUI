@@ -231,14 +231,20 @@ class DependencyObject:
         if observers and callback in observers:
             observers.remove(callback)
 
-    def set_binding(self, target_property: str, binding_expression: Any) -> None:
-        """Attach an active BindingExpression to target_property."""
+    def set_binding(self, target_property: str, binding_or_expr: Any) -> None:
+        """Attach a Binding or active BindingExpression to target_property."""
         old = self._bindings.get(target_property)
         if old is not None and hasattr(old, "detach"):
             old.detach()
-        self._bindings[target_property] = binding_expression
-        if hasattr(binding_expression, "attach"):
-            binding_expression.attach(self, target_property)
+        expr = binding_or_expr.create_expression() if hasattr(binding_or_expr, "create_expression") else binding_or_expr
+        self._bindings[target_property] = expr
+        if hasattr(expr, "attach"):
+            expr.attach(self, target_property)
+
+    def bind(self, target_property: str, binding: Any) -> Any:
+        """Convenience alias for set_binding returning self for fluent chaining."""
+        self.set_binding(target_property, binding)
+        return self
 
     def clear_binding(self, target_property: str) -> None:
         """Detach and remove a binding from target_property."""
