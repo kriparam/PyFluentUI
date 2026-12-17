@@ -74,12 +74,38 @@ def test_controls_gallery_interactive_click_search_property_explorer_and_scroll(
     root.update()
     assert clicks == [1]
 
-    # Toggle 'Accent' checkbox in PropertyExplorer and verify live button updates
+    # Toggle 'Accent' checkbox in PropertyExplorer and verify live button + dynamic CodeViewer update
     explorer = ex1.children[1].children[1]
     accent_chk = [c for c in explorer.children if getattr(c, "content", "") == "Accent"][0]
     accent_chk.toggle()
     root.update()
     assert btn.accent is True
+    assert "accent=True" in ex1._code_viewer.code
+
+    # Verify Reset to default restores Accent=False and updates CodeViewer
+    reset_btn = [c for c in explorer.children if getattr(c, "content", "") == "Reset to default"][0]
+    reset_btn.invoke_click()
+    root.update()
+    assert btn.accent is False
+    assert "accent=True" not in ex1._code_viewer.code
+
+    # Verify CodeViewer vertical scrolling on multi-line snippet
+    exp = ex1.children[-1]
+    exp.is_expanded = True
+    root.update()
+    cv = ex1._code_viewer
+    cv.set_code("\n".join(f"line_{i} = {i}" for i in range(25)))
+    root.update()
+    assert cv._handle_mouse_scroll(-2.0) is True
+    assert cv._scroll_y > 0.0
+
+    # Verify Back button history navigation works
+    assert nav.is_back_enabled is True
+    win._gallery_navigate("themes")
+    root.update()
+    nav.back_requested()
+    root.update()
+    assert nav.selected_item.tag == "buttons"
 
     # Mouse wheel on child widget scrolls ancestor ScrollViewer
     btn._host.native.event_generate("<Button-5>", x=10, y=10)

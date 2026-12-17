@@ -28,6 +28,7 @@ from pyfluentui.controls import (
     AutoSuggestBox,
     BreadcrumbBar,
     Button,
+    CalendarDatePicker,
     CalendarView,
     CheckBox,
     ColorPicker,
@@ -45,12 +46,14 @@ from pyfluentui.controls import (
     Image,
     InfoBar,
     InfoBarSeverity,
+    ItemsRepeater,
     ListView,
     ListViewSelectionMode,
     MediaPlayer,
     MenuFlyout,
     MenuFlyoutItem,
     MenuFlyoutSeparator,
+    MenuFlyoutSubItem,
     NavigationView,
     NavigationViewItem,
     NumberBox,
@@ -86,6 +89,8 @@ from pyfluentui.controls import (
     TreeViewNode,
     WebView,
 )
+from pyfluentui.controls._helpers import resolve_parent_background
+from pyfluentui.core import Control
 from pyfluentui.icons import IconRegistry, Symbol
 from pyfluentui.layout import (
     Canvas,
@@ -95,13 +100,69 @@ from pyfluentui.layout import (
     RelativePanel,
     RowDefinition,
     ScrollViewer,
+    SplitView,
     StackPanel,
     Viewbox,
     WrapPanel,
 )
 from pyfluentui.platforms import detect_capabilities
 from pyfluentui.styling import MaterialKind, SpacingScale, ThemeManager, TypographyRamp, resolve_material
-from pyfluentui.utilities import CornerRadius, Dock, HorizontalAlignment, Orientation, Thickness, VerticalAlignment
+from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.utilities import CornerRadius, Dock, HorizontalAlignment, Orientation, Size, Thickness, VerticalAlignment
+
+
+class _HeroIllustration(Control):
+    """Crisp geometric vector composition representing Fluent cards, controls, and elevation."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        kwargs.setdefault("width", 220.0)
+        kwargs.setdefault("height", 136.0)
+        kwargs.setdefault("focusable", False)
+        kwargs.setdefault("is_tab_stop", False)
+        super().__init__(**kwargs)
+
+    def measure_override(self, available_size: Size) -> Size:
+        return Size(220.0, 136.0)
+
+    def render_control(self, backend: Any, host: Any) -> None:
+        renderer = backend.renderer
+        if renderer is None:
+            return
+        canvas = host.native
+        palette = self.theme_palette
+        renderer.clear(canvas)
+        try:
+            canvas.configure(bg=resolve_parent_background(self))
+        except Exception:
+            pass
+
+        # Back layered card
+        renderer.draw_rounded_rect(
+            canvas, 34.0, 8.0, 174.0, 94.0, radius=10.0,
+            fill=palette.card_background, outline=palette.card_border, outline_width=1.0,
+        )
+        renderer.draw_rounded_rect(canvas, 48.0, 22.0, 68.0, 8.0, radius=4.0, fill=palette.accent_light, outline="")
+        renderer.draw_rounded_rect(canvas, 48.0, 38.0, 134.0, 6.0, radius=3.0, fill=palette.control_border, outline="")
+
+        # Front foreground card with Fluent accent controls
+        if hasattr(renderer, "draw_elevation_shadow"):
+            renderer.draw_elevation_shadow(canvas, 8.0, 34.0, 180.0, 92.0, radius=10.0, shadow_color=palette.shadow_subtle, layers=2)
+        renderer.draw_rounded_rect(
+            canvas, 8.0, 34.0, 180.0, 92.0, radius=10.0,
+            fill=palette.surface, outline=palette.card_border, outline_width=1.0,
+        )
+        renderer.draw_rounded_rect(canvas, 22.0, 48.0, 86.0, 24.0, radius=4.0, fill=palette.accent, outline="")
+        renderer.draw_text_aligned(
+            canvas, "Fluent UI", 22.0, 48.0, 86.0, 24.0,
+            color="#FFFFFF", font=make_tk_font(self.font_family, 11.0, "semibold"),
+        )
+        # Mock toggle + slider thumb motif
+        renderer.draw_rounded_rect(canvas, 122.0, 50.0, 44.0, 20.0, radius=10.0, fill=palette.accent_light, outline="")
+        canvas.create_oval(148.0, 53.0, 162.0, 67.0, fill="#FFFFFF", outline="", tags=("fluent",))
+
+        renderer.draw_rounded_rect(canvas, 22.0, 92.0, 144.0, 5.0, radius=2.5, fill=palette.control_border, outline="")
+        renderer.draw_rounded_rect(canvas, 22.0, 92.0, 92.0, 5.0, radius=2.5, fill=palette.accent, outline="")
+        canvas.create_oval(108.0, 86.0, 122.0, 100.0, fill=palette.surface, outline=palette.accent, width=2.0, tags=("fluent",))
 
 
 def _page_shell(children: list[Any]) -> ScrollViewer:
@@ -111,21 +172,18 @@ def _page_shell(children: list[Any]) -> ScrollViewer:
     return ScrollViewer(content=stack)
 
 
-def build_home_page(navigate_to: Callable[[str], None], app: Application) -> ScrollViewer:
+def build_home_page(
+    navigate_to: Callable[[str], None],
+    app: Application,
+    favorites: list[str] | None = None,
+    recent: list[str] | None = None,
+    entry_map: dict[str, GalleryEntry] | None = None,
+) -> ScrollViewer:
     palette = ThemeManager.instance().palette
 
-    hero = StackPanel(
-        orientation=Orientation.VERTICAL,
-        spacing=10,
-        padding=24,
-        background=palette.hero_background,
-        border_brush=palette.border_subtle,
-        border_thickness=1.0,
-        corner_radius=CornerRadius(10.0),
-        elevation=1,
-    )
-    hero.add_child(TextBlock(text="PyFluentUI Gallery", font_size=32, font_weight="semibold"))
-    hero.add_child(
+    hero_text = StackPanel(orientation=Orientation.VERTICAL, spacing=10)
+    hero_text.add_child(TextBlock(text="PyFluentUI Gallery", font_size=32, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT))
+    hero_text.add_child(
         TextBlock(
             text="A WinUI 3-inspired Python desktop UI framework with custom Fluent Canvas rendering, "
             "DependencyProperties, two-pass layout panels, data binding, MVVM, and cross-platform adapters.",
@@ -134,22 +192,84 @@ def build_home_page(navigate_to: Callable[[str], None], app: Application) -> Scr
             text_wrapping="wrap",
         )
     )
-    hero_btns = StackPanel(orientation=Orientation.HORIZONTAL, spacing=10, horizontal_alignment=HorizontalAlignment.LEFT)
+    hero_btns = WrapPanel(orientation=Orientation.HORIZONTAL, item_spacing=10, line_spacing=8, horizontal_alignment=HorizontalAlignment.LEFT)
     hero_btns.add_child(Button(content="Getting Started", icon=Symbol.SPARKLE, variant="accent", on_click=lambda: navigate_to("getting_started")))
     hero_btns.add_child(Button(content="Explore Buttons", icon=Symbol.ACCEPT, on_click=lambda: navigate_to("buttons")))
-    hero_btns.add_child(Button(content="Switch Theme", icon=Symbol.PALETTE, variant="outline", on_click=lambda: app.set_theme(ThemeMode.DARK if not ThemeManager.instance().current_theme.is_dark else ThemeMode.LIGHT)))
-    hero.add_child(hero_btns)
+    hero_btns.add_child(
+        Button(
+            content="Switch Theme",
+            icon=Symbol.PALETTE,
+            variant="outline",
+            on_click=lambda: app.set_theme(ThemeMode.DARK if not ThemeManager.instance().current_theme.is_dark else ThemeMode.LIGHT),
+        )
+    )
+    hero_text.add_child(hero_btns)
+
+    hero_grid = Grid(
+        column_definitions=[ColumnDefinition("*"), ColumnDefinition("auto")],
+        column_spacing=20,
+        padding=24,
+        background=palette.hero_background,
+        border_brush=palette.border_subtle,
+        border_thickness=1.0,
+        corner_radius=CornerRadius(10.0),
+        elevation=1,
+    )
+    hero_grid.add_child(hero_text, row=0, column=0)
+    hero_grid.add_child(_HeroIllustration(vertical_alignment=VerticalAlignment.CENTER), row=0, column=1)
+
+    # Favorites & Recent strip when tracked
+    quick_row = WrapPanel(orientation=Orientation.HORIZONTAL, item_spacing=12, line_spacing=12)
+    quick_specs = [
+        ("Getting Started", "Install, quick start, and app lifecycle guide.", Symbol.SPARKLE, "getting_started", "Guide"),
+        ("Design System", "Light, Dark, HighContrast & Fluent surfaces.", Symbol.PALETTE, "themes", "Themes"),
+        ("API & Typography", "Type Ramp, SpacingScale, and resources.", Symbol.DOCUMENT, "resources", "Docs"),
+        ("MVVM & Examples", "Two-way binding, converters & ColorPicker.", Symbol.CODE, "advanced", "MVVM"),
+    ]
+    for title, desc, icon, key, badge in quick_specs:
+        quick_row.add_child(
+            GalleryTileCard(title=title, subtitle=desc, icon=icon, badge=badge, on_activate=lambda k=key: navigate_to(k))
+        )
+
+    children: list[Any] = [
+        hero_grid,
+        TextBlock(text="Quick Links & Resources", font_size=20, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT),
+        quick_row,
+    ]
+
+    if entry_map and (favorites or recent):
+        fav_tiles = WrapPanel(orientation=Orientation.HORIZONTAL, item_spacing=12, line_spacing=12)
+        seen: set[str] = set()
+        for key in (favorites or []):
+            if key in entry_map and key != "home" and key not in seen:
+                seen.add(key)
+                ent = entry_map[key]
+                fav_tiles.add_child(
+                    GalleryTileCard(title=ent.title, subtitle=ent.description, icon=ent.icon, badge="Pinned", on_activate=lambda k=key: navigate_to(k))
+                )
+        for key in (recent or []):
+            if key in entry_map and key != "home" and key not in seen:
+                seen.add(key)
+                ent = entry_map[key]
+                fav_tiles.add_child(
+                    GalleryTileCard(title=ent.title, subtitle=ent.description, icon=ent.icon, badge="Recent", on_activate=lambda k=key: navigate_to(k))
+                )
+        if fav_tiles.children:
+            children.extend([
+                TextBlock(text="Favorites & Recent", font_size=20, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT),
+                fav_tiles,
+            ])
 
     featured_tiles = WrapPanel(orientation=Orientation.HORIZONTAL, item_spacing=12, line_spacing=12)
     featured_specs = [
         ("Buttons", "Button, Accent, Subtle, Split, DropDown, Toggle", Symbol.ACCEPT, "buttons"),
         ("Text Controls", "TextBlock, TextBox, PasswordBox, NumberBox, AutoSuggest", Symbol.EDIT, "text"),
         ("Selection Controls", "CheckBox, RadioButton, ToggleSwitch, ComboBox, Rating", Symbol.SLIDERS, "selection"),
-        ("Collections", "ListView, GridView, TreeView, sortable DataGrid", Symbol.LIST, "collections"),
-        ("Layout Panels", "Grid (* / Auto), StackPanel, WrapPanel, Dock, Relative", Symbol.GRID, "layout"),
+        ("Collections", "ListView, GridView, TreeView, ItemsRepeater, DataGrid", Symbol.LIST, "collections"),
+        ("Layout Panels", "Grid, StackPanel, SplitView, Wrap, Dock, Relative", Symbol.GRID, "layout"),
         ("Navigation", "NavigationView, TabView, Pivot, BreadcrumbBar", Symbol.LAYERS, "navigation"),
         ("Menus & Dialogs", "CommandBar, ContentDialog, Flyout, MenuFlyout", Symbol.MENU, "menus"),
-        ("Themes & Materials", "Light, Dark, HighContrast, Acrylic/Mica surfaces", Symbol.PALETTE, "themes"),
+        ("Date & Time", "CalendarView, CalendarDatePicker, DatePicker, TimePicker", Symbol.CALENDAR, "datetime"),
     ]
     for title, desc, icon, key in featured_specs:
         featured_tiles.add_child(GalleryTileCard(title=title, subtitle=desc, icon=icon, on_activate=lambda k=key: navigate_to(k)))
@@ -161,54 +281,71 @@ def build_home_page(navigate_to: Callable[[str], None], app: Application) -> Scr
         severity=InfoBarSeverity.INFORMATIONAL,
     )
 
-    return _page_shell([
-        hero,
-        TextBlock(text="Featured Categories", font_size=20, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT),
+    children.extend([
+        TextBlock(text="All Control Categories", font_size=20, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT),
         featured_tiles,
         info,
     ])
+    return _page_shell(children)
 
 
-def build_getting_started_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Overview", "Getting Started", "Install PyFluentUI and build your first Fluent desktop window in minutes.", "pyfluentui.Application / pyfluentui.Window", on_home)
+def build_getting_started_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Overview", "Getting Started", "Install PyFluentUI and build your first Fluent desktop window in minutes.", "pyfluentui.Application / pyfluentui.Window", on_home, is_favorite, on_toggle_favorite)
     sample = '''from pyfluentui import Application, Window
 from pyfluentui.controls import Button, TextBlock, TextBox
 from pyfluentui.layout import StackPanel
 
 class MainWindow(Window):
     def __init__(self):
-        super().__init__(title="My Fluent App", width=800, height=520)
+        super().__init__(title="PyFluentUI App", width=800, height=500)
         panel = StackPanel(spacing=12, padding=24)
-        panel.add_child(TextBlock(text="Hello PyFluentUI", font_size=24, font_weight="semibold"))
+        panel.add_child(TextBlock(text="Hello Fluent World", font_size=24, font_weight="semibold"))
         name_box = TextBox(placeholder_text="Enter your name")
         panel.add_child(name_box)
         panel.add_child(Button(content="Greet", variant="accent", on_click=lambda: print(name_box.text)))
         self.content = panel
 
 Application().run(MainWindow())'''
-    card = ThemedCard(spacing=12, padding=20)
-    card.add_child(TextBlock(text="Quick Start Example", font_size=16, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT))
-    card.add_child(CodeViewer(code=sample))
-    return _page_shell([hdr, card])
+    ex = ControlExample(
+        "Hello World Example",
+        TextBlock(text="Run python3 examples/hello_world/main.py or copy this minimal application template.", font_size=13, text_wrapping="wrap"),
+        sample,
+    )
+    return _page_shell([hdr, ex])
 
 
-def build_buttons_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Basic Input", "Buttons", "Standard, Accent, Subtle, Outline, Icon, Repeat, Toggle, Hyperlink, and Split buttons.", "pyfluentui.controls.Button", on_home)
+def build_buttons_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Basic Input", "Buttons", "Standard, Accent, Subtle, Outline, Icon, Repeat, Toggle, Hyperlink, and Split buttons.", "pyfluentui.controls.Button", on_home, is_favorite, on_toggle_favorite)
 
     b_default = Button(content="Standard Button", horizontal_alignment=HorizontalAlignment.LEFT)
+
+    def _btn_code(btn: Button) -> str:
+        cr = int(getattr(btn.corner_radius, "top_left", 4))
+        parts = [f'content={btn.content!r}', f'variant={btn.variant!r}']
+        if btn.accent:
+            parts.append("accent=True")
+        if cr != 4:
+            parts.append(f"corner_radius={cr}")
+        if int(btn.font_size) != 14:
+            parts.append(f"font_size={int(btn.font_size)}")
+        if not btn.is_enabled:
+            parts.append("is_enabled=False")
+        return f'btn = Button({", ".join(parts)})\nbtn.click += lambda: print("Clicked!")'
+
     ex1 = ControlExample(
         "A simple Button with interactive Property Explorer",
         b_default,
-        'btn = Button(content="Standard Button", corner_radius=4)\nbtn.click += lambda: print("Clicked!")',
         property_specs=[
             PropertySpec("content", "Content", "text"),
             PropertySpec("is_enabled", "IsEnabled", "bool"),
             PropertySpec("accent", "Accent", "bool"),
             PropertySpec("variant", "Variant", "choice", ["default", "accent", "subtle", "outline"]),
-            PropertySpec("corner_radius", "CornerRadius", "number", min_val=0, max_val=20, step=2),
+            PropertySpec("corner_radius", "CornerRadius", "slider", min_val=0, max_val=20, step=2),
             PropertySpec("font_size", "FontSize", "number", min_val=10, max_val=24, step=1),
+            PropertySpec("foreground", "Foreground Color", "color"),
         ],
         target=b_default,
+        code_builder=_btn_code,
     )
 
     variants_row = WrapPanel(item_spacing=10, line_spacing=10)
@@ -256,19 +393,21 @@ def build_buttons_page(on_home: Callable[[], None]) -> ScrollViewer:
     return _page_shell([hdr, ex1, ex2, ex3, ex4])
 
 
-def build_text_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Text", "Text Controls", "Typography display, single/multi-line input, masked passwords, expressions, and autocomplete.", "pyfluentui.controls.TextBox", on_home)
+def build_text_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Text", "Text Controls", "Typography display, single/multi-line input, validation states, masked passwords, and autocomplete.", "pyfluentui.controls.TextBox", on_home, is_favorite, on_toggle_favorite)
 
     tb = TextBox(header="Display Name", placeholder_text="Type your name...", description="Updates live below", width=280, horizontal_alignment=HorizontalAlignment.LEFT)
-    live_lbl = TextBlock(text="", font_size=13, horizontal_alignment=HorizontalAlignment.LEFT)
+    live_lbl = TextBlock(text="Live text: ''", font_size=13, horizontal_alignment=HorizontalAlignment.LEFT)
     tb.text_changed += lambda _s, e: setattr(live_lbl, "text", f"Live text: {e.new_text!r}")
     tb_stack = StackPanel(spacing=8, children=[tb, live_lbl])
     ex1 = ControlExample(
-        "Interactive TextBox",
+        "Interactive TextBox with Validation States",
         tb_stack,
-        'tb = TextBox(header="Display Name", placeholder_text="Type...")\ntb.text_changed += lambda s, e: print(e.new_text)',
+        'tb = TextBox(header="Display Name", placeholder_text="Type...", validation_state="normal")\ntb.text_changed += lambda s, e: print(e.new_text)',
         property_specs=[
             PropertySpec("placeholder_text", "PlaceholderText", "text"),
+            PropertySpec("validation_state", "ValidationState", "choice", ["normal", "error", "warning", "valid"]),
+            PropertySpec("error_message", "ValidationMessage", "text"),
             PropertySpec("is_read_only", "IsReadOnly", "bool"),
             PropertySpec("clear_button_enabled", "ClearButtonEnabled", "bool"),
             PropertySpec("is_enabled", "IsEnabled", "bool"),
@@ -297,8 +436,8 @@ def build_text_page(on_home: Callable[[], None]) -> ScrollViewer:
     return _page_shell([hdr, ex1, ex2, ex3])
 
 
-def build_selection_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Basic Input", "Selection Controls", "CheckBox, RadioButton, ToggleSwitch, ComboBox, RatingControl, and SelectorBar.", "pyfluentui.controls.CheckBox", on_home)
+def build_selection_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Basic Input", "Selection Controls", "CheckBox, RadioButton, ToggleSwitch, ComboBox, RatingControl, and SelectorBar.", "pyfluentui.controls.CheckBox", on_home, is_favorite, on_toggle_favorite)
 
     chk = CheckBox(content="Accept License Agreement", is_three_state=True, horizontal_alignment=HorizontalAlignment.LEFT)
     ex1 = ControlExample(
@@ -336,21 +475,26 @@ def build_selection_page(on_home: Callable[[], None]) -> ScrollViewer:
         target=sw,
     )
 
-    cmb = ComboBox(header="Preferred Channel", items=["Stable", "Insider Beta", "Canary Dev"], selected_index=0, width=240, horizontal_alignment=HorizontalAlignment.LEFT)
+    channels = [
+        {"name": "Stable Release", "tag": "v1.0"},
+        {"name": "Insider Beta", "tag": "beta"},
+        {"name": "Canary Dev", "tag": "dev"},
+    ]
+    cmb = ComboBox(header="Preferred Channel (display_member_path='name')", items_source=channels, display_member_path="name", selected_index=0, width=280, horizontal_alignment=HorizontalAlignment.LEFT)
     rat = RatingControl(value=4, max_rating=5, caption="4.0 / 5", horizontal_alignment=HorizontalAlignment.LEFT)
     sel_bar = SelectorBar(items=[SelectorBarItem("All"), SelectorBarItem("Images"), SelectorBarItem("Docs")], horizontal_alignment=HorizontalAlignment.LEFT)
     ex4 = ControlExample(
         "ComboBox, RatingControl & SelectorBar",
         StackPanel(spacing=14, children=[cmb, rat, sel_bar]),
-        'ComboBox(items=["Stable", "Beta"], selected_index=0)\nRatingControl(value=4, max_rating=5)\nSelectorBar(items=[SelectorBarItem("All")])',
+        'ComboBox(items_source=channels, display_member_path="name", selected_index=0)\nRatingControl(value=4, max_rating=5)\nSelectorBar(items=[SelectorBarItem("All")])',
     )
     return _page_shell([hdr, ex1, ex2, ex3, ex4])
 
 
-def build_range_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Basic Input", "Range & Basic Controls", "Slider, ProgressBar, ProgressRing, ScrollBar, Separator, and Image.", "pyfluentui.controls.Slider", on_home)
+def build_range_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Basic Input", "Range & Basic Controls", "Slider with tick placements, ProgressBar with Error/Paused states, ProgressRing, and ScrollBar.", "pyfluentui.controls.Slider", on_home, is_favorite, on_toggle_favorite)
 
-    sl = Slider(header="Master Volume", minimum=0, maximum=100, value=65, tick_frequency=25, width=300, horizontal_alignment=HorizontalAlignment.LEFT)
+    sl = Slider(header="Master Volume", minimum=0, maximum=100, value=65, tick_frequency=25, tick_placement="bottom_right", width=300, horizontal_alignment=HorizontalAlignment.LEFT)
     pb = ProgressBar(value=65, show_progress_text=True, width=300, horizontal_alignment=HorizontalAlignment.LEFT)
     sl.value_changed += lambda _s, e: setattr(pb, "value", e.new_value)
     pr = ProgressRing(is_active=True, is_indeterminate=False, value=65, width=40, height=40, horizontal_alignment=HorizontalAlignment.LEFT)
@@ -359,22 +503,27 @@ def build_range_page(on_home: Callable[[], None]) -> ScrollViewer:
     ex1 = ControlExample(
         "Synchronized Slider, ProgressBar & ProgressRing",
         StackPanel(spacing=12, children=[sl, pb, pr]),
-        'slider = Slider(minimum=0, maximum=100, value=65)\nbar = ProgressBar(value=65, show_progress_text=True)\nslider.value_changed += lambda s, e: setattr(bar, "value", e.new_value)',
+        'slider = Slider(minimum=0, maximum=100, value=65, tick_placement="bottom_right")\nbar = ProgressBar(value=65, show_progress_text=True)\nslider.value_changed += lambda s, e: setattr(bar, "value", e.new_value)',
         property_specs=[
-            PropertySpec("value", "Value", "number", min_val=0, max_val=100, step=5),
+            PropertySpec("value", "Value", "slider", min_val=0, max_val=100, step=5),
+            PropertySpec("tick_placement", "TickPlacement", "choice", ["bottom_right", "top_left", "outside", "inline", "none"]),
             PropertySpec("is_snap_to_tick_enabled", "SnapToTick", "bool"),
             PropertySpec("is_enabled", "IsEnabled", "bool"),
         ],
         target=sl,
     )
 
-    pb_ind = ProgressBar(is_indeterminate=True, width=280, horizontal_alignment=HorizontalAlignment.LEFT)
+    pb_ind = ProgressBar(value=72, is_indeterminate=True, width=280, horizontal_alignment=HorizontalAlignment.LEFT)
     pr_ind = ProgressRing(is_active=True, is_indeterminate=True, width=36, height=36, horizontal_alignment=HorizontalAlignment.LEFT)
     ex2 = ControlExample(
-        "Indeterminate Progress Indicators",
+        "Indeterminate, Error & Paused Progress States",
         StackPanel(spacing=12, children=[pb_ind, pr_ind]),
-        'ProgressBar(is_indeterminate=True)\nProgressRing(is_active=True, is_indeterminate=True)',
-        property_specs=[PropertySpec("is_indeterminate", "IsIndeterminate", "bool")],
+        'ProgressBar(is_indeterminate=True, show_error=False, show_paused=False)\nProgressRing(is_active=True, is_indeterminate=True)',
+        property_specs=[
+            PropertySpec("is_indeterminate", "IsIndeterminate", "bool"),
+            PropertySpec("show_error", "ShowError", "bool"),
+            PropertySpec("show_paused", "ShowPaused", "bool"),
+        ],
         target=pb_ind,
     )
 
@@ -383,8 +532,8 @@ def build_range_page(on_home: Callable[[], None]) -> ScrollViewer:
     return _page_shell([hdr, ex1, ex2, ex3])
 
 
-def build_collections_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Collections", "Collections & DataGrid", "ListView with ObservableCollection, GridView tiles, TreeView hierarchy, and sortable DataGrid.", "pyfluentui.controls.ListView", on_home)
+def build_collections_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Collections", "Collections & DataGrid", "ListView, ItemsRepeater, GridView tiles, TreeView hierarchy, and sortable DataGrid.", "pyfluentui.controls.ListView", on_home, is_favorite, on_toggle_favorite)
 
     obs = ObservableCollection(["WinUI 3 Design", "Dependency Properties", "Two-Pass Layout", "MVVM & Commands"])
     lv = ListView(items_source=obs, width=320, height=160, horizontal_alignment=HorizontalAlignment.LEFT)
@@ -397,12 +546,28 @@ def build_collections_page(on_home: Callable[[], None]) -> ScrollViewer:
         target=lv,
     )
 
+    rep_items = ObservableCollection(["Fluent Typography", "Acrylic Fallback Surfaces", "Two-Way Binding"])
+    rep = ItemsRepeater(items_source=rep_items, orientation=Orientation.VERTICAL, spacing=6.0, width=340, horizontal_alignment=HorizontalAlignment.LEFT)
+    rep_btns = WrapPanel(
+        item_spacing=8,
+        line_spacing=8,
+        children=[
+            Button(content="Append Row", icon=Symbol.ADD, on_click=lambda: rep_items.append(f"Repeated Element #{len(rep_items)+1}")),
+            Button(content="Remove Last", icon=Symbol.REMOVE, variant="outline", on_click=lambda: rep_items.pop() if len(rep_items) > 1 else None),
+        ],
+    )
+    ex_rep = ControlExample(
+        "ItemsRepeater bound to ObservableCollection",
+        StackPanel(spacing=10, children=[rep, rep_btns]),
+        'items = ObservableCollection(["Alpha", "Beta"])\nItemsRepeater(items_source=items, spacing=6)',
+    )
+
     gv = GridView(items=["Card A", "Card B", "Card C", "Card D", "Card E", "Card F"], width=420, height=200, horizontal_alignment=HorizontalAlignment.LEFT)
     ex2 = ControlExample("GridView Tile Collection", gv, 'GridView(items=["Card A", "Card B", "Card C"])')
 
     tv = TreeView(
         root_nodes=[
-            TreeViewNode("src/pyfluentui", is_expanded=True, children=[TreeViewNode("core"), TreeViewNode("controls"), TreeViewNode("rendering"), TreeViewNode("platforms")]),
+            TreeViewNode("src/pyfluentui", is_expanded=True, children=[TreeViewNode("core"), TreeViewNode("controls"), TreeViewNode("layout"), TreeViewNode("platforms")]),
             TreeViewNode("examples", children=[TreeViewNode("controls_gallery"), TreeViewNode("dashboard")]),
         ],
         width=320,
@@ -417,16 +582,40 @@ def build_collections_page(on_home: Callable[[], None]) -> ScrollViewer:
             {"name": "NavigationView", "cat": "Navigation", "status": "Verified"},
             {"name": "Button", "cat": "Basic Input", "status": "Verified"},
             {"name": "DataGrid", "cat": "Collections", "status": "Verified"},
-            {"name": "ColorPicker", "cat": "Selection", "status": "Verified"},
+            {"name": "SplitView", "cat": "Layout", "status": "Verified"},
         ],
         horizontal_alignment=HorizontalAlignment.LEFT,
     )
     ex4 = ControlExample("Sortable DataGrid (click headers to sort)", dg, 'DataGrid(columns=[DataGridColumn("Control", "name", 150)], items_source=[...])')
-    return _page_shell([hdr, ex1, ex2, ex3, ex4])
+    return _page_shell([hdr, ex1, ex_rep, ex2, ex3, ex4])
 
 
-def build_layout_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Layout", "Layout Containers", "WinUI two-pass Measure/Arrange panels supporting nested responsive UIs.", "pyfluentui.layout.Grid", on_home)
+def build_layout_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Layout", "Layout Containers", "WinUI two-pass Measure/Arrange panels including SplitView, Grid, WrapPanel, DockPanel, RelativePanel, and Viewbox.", "pyfluentui.layout.Grid", on_home, is_favorite, on_toggle_favorite)
+
+    sv_pane = StackPanel(padding=12, spacing=8, children=[
+        TextBlock(text="Navigation Pane", font_size=13, font_weight="semibold"),
+        TextBlock(text="Home", font_size=12),
+        TextBlock(text="Documents", font_size=12),
+        TextBlock(text="Settings", font_size=12),
+    ])
+    sv_body = StackPanel(padding=16, spacing=6, children=[
+        TextBlock(text="SplitView Content Area", font_size=15, font_weight="semibold"),
+        TextBlock(text="Toggle IsPaneOpen or switch DisplayMode in Properties.", font_size=12, text_wrapping="wrap"),
+    ])
+    palette = ThemeManager.instance().palette
+    sv = SplitView(pane=sv_pane, content=sv_body, display_mode="compact_inline", open_pane_length=180, compact_pane_length=48, is_pane_open=True, width=440, height=140, horizontal_alignment=HorizontalAlignment.LEFT, background=palette.surface, border_brush=palette.control_border, border_thickness=1.0, corner_radius=6.0)
+    ex_sv = ControlExample(
+        "SplitView (Inline / Compact / Overlay Pane)",
+        sv,
+        'SplitView(pane=nav_pane, content=main_body, display_mode="compact_inline", is_pane_open=True)',
+        property_specs=[
+            PropertySpec("is_pane_open", "IsPaneOpen", "bool"),
+            PropertySpec("display_mode", "DisplayMode", "choice", ["inline", "compact_inline", "overlay", "compact_overlay"]),
+            PropertySpec("pane_placement", "PanePlacement", "choice", ["left", "right"]),
+        ],
+        target=sv,
+    )
 
     grid = Grid(
         row_definitions=[RowDefinition("Auto"), RowDefinition(56)],
@@ -459,11 +648,11 @@ def build_layout_page(on_home: Callable[[], None]) -> ScrollViewer:
     rp.add_child(b)
     vb = Viewbox(child=Button(content="Scaled", width=80, height=32), width=200, height=64, horizontal_alignment=HorizontalAlignment.LEFT)
     ex4 = ControlExample("RelativePanel & Viewbox", StackPanel(spacing=12, children=[rp, vb]), 'RelativePanel.set_right_of(b, a)\nViewbox(child=btn, stretch="uniform")')
-    return _page_shell([hdr, ex1, ex2, ex3, ex4])
+    return _page_shell([hdr, ex_sv, ex1, ex2, ex3, ex4])
 
 
-def build_navigation_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Navigation", "Navigation & Tabs", "BreadcrumbBar, TabView with add/close tabs, Pivot, and NavigationView modes.", "pyfluentui.controls.TabView", on_home)
+def build_navigation_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Navigation", "Navigation & Tabs", "BreadcrumbBar, TabView with add/close tabs, Pivot, and NavigationView modes.", "pyfluentui.controls.TabView", on_home, is_favorite, on_toggle_favorite)
 
     bc = BreadcrumbBar(items_source=["Home", "Documents", "PyFluentUI", "Controls"], horizontal_alignment=HorizontalAlignment.LEFT)
     ex1 = ControlExample("BreadcrumbBar", bc, 'BreadcrumbBar(items_source=["Home", "Documents", "PyFluentUI"])')
@@ -486,56 +675,161 @@ def build_navigation_page(on_home: Callable[[], None]) -> ScrollViewer:
     return _page_shell([hdr, ex1, ex2, ex3])
 
 
-def build_menus_dialogs_page(win: Any, on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Menus & Dialogs", "Menus, Dialogs & Overlays", "CommandBar, MenuFlyout, Flyout, ContentDialog, and Expander.", "pyfluentui.controls.ContentDialog", on_home)
+def build_menus_dialogs_page(win: Any, on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    palette = ThemeManager.instance().palette
+    hdr = make_page_header("Dialogs & Flyouts", "Menus, Dialogs & Overlays", "CommandBar, cascading MenuFlyout, light-dismiss Flyout, modal ContentDialog, Expander, and ToolTip.", "pyfluentui.controls.ContentDialog", on_home, is_favorite, on_toggle_favorite)
 
+    # 1. CommandBar with interactive status panel
+    cbar_status = TextBlock(text="Click any CommandBar action...", font_size=12, foreground=palette.text_secondary, text_wrapping="wrap")
+    delete_cmd = AppBarButton(icon=Symbol.DELETE, label="Delete", is_enabled=False, on_click=lambda: setattr(cbar_status, "text", "Invoked: Delete"))
     cbar = CommandBar(
         primary_commands=[
-            AppBarButton(icon=Symbol.ADD, label="New"),
-            AppBarButton(icon=Symbol.EDIT, label="Edit"),
+            AppBarButton(icon=Symbol.ADD, label="New", on_click=lambda: setattr(cbar_status, "text", "Invoked: New Document")),
+            AppBarButton(icon=Symbol.EDIT, label="Edit", on_click=lambda: setattr(cbar_status, "text", "Invoked: Edit Selection")),
+            AppBarButton(icon=Symbol.SHARE, label="Share", on_click=lambda: setattr(cbar_status, "text", "Invoked: Share Link")),
             AppBarSeparator(),
-            AppBarButton(icon=Symbol.SAVE, label="Save"),
+            AppBarButton(icon=Symbol.SAVE, label="Save", on_click=lambda: setattr(cbar_status, "text", "Invoked: Save Changes")),
+            delete_cmd,
         ],
-        secondary_commands=[AppBarButton(icon=Symbol.SETTINGS, label="Settings")],
+        secondary_commands=[
+            AppBarButton(icon=Symbol.SETTINGS, label="Preferences", on_click=lambda: setattr(cbar_status, "text", "Overflow: Preferences")),
+            AppBarButton(icon=Symbol.INFO, label="About", on_click=lambda: setattr(cbar_status, "text", "Overflow: About")),
+        ],
         horizontal_alignment=HorizontalAlignment.LEFT,
     )
-    ex1 = ControlExample("CommandBar & AppBarButton", cbar, 'CommandBar(primary_commands=[AppBarButton(icon=Symbol.ADD, label="New")])')
+    del_toggle = CheckBox(content="Enable Delete button", is_checked=False)
+    del_toggle.checked += lambda: setattr(delete_cmd, "is_enabled", True)
+    del_toggle.unchecked += lambda: setattr(delete_cmd, "is_enabled", False)
+    cbar_opts = StackPanel(padding=(14, 12), spacing=8, children=[
+        TextBlock(text="CommandBar Options", font_size=13, font_weight="semibold"),
+        del_toggle,
+        cbar_status,
+    ])
+    ex1 = ControlExample(
+        "CommandBar with Primary, Secondary & Disabled Commands",
+        cbar,
+        'cbar = CommandBar(primary_commands=[AppBarButton(icon=Symbol.ADD, label="New")], secondary_commands=[AppBarButton(icon=Symbol.SETTINGS, label="Preferences")])',
+        description="Compact toolbar grouping primary icon commands and overflow secondary commands.",
+        options_panel=cbar_opts,
+    )
 
+    # 2. MenuFlyout with icons, shortcuts, toggle, disabled item, and cascading MenuFlyoutSubItem
+    menu_status = TextBlock(text="Last menu command: None", font_size=12, foreground=palette.text_secondary, text_wrapping="wrap")
     menu = MenuFlyout([
-        MenuFlyoutItem("Copy", icon=Symbol.COPY, shortcut_text="Ctrl+C"),
-        MenuFlyoutItem("Paste", icon=Symbol.PASTE, shortcut_text="Ctrl+V"),
+        MenuFlyoutItem("Cut", icon=Symbol.EDIT, shortcut_text="Ctrl+X", on_click=lambda: setattr(menu_status, "text", "Last menu command: Cut")),
+        MenuFlyoutItem("Copy", icon=Symbol.COPY, shortcut_text="Ctrl+C", on_click=lambda: setattr(menu_status, "text", "Last menu command: Copy")),
+        MenuFlyoutItem("Paste (Disabled)", icon=Symbol.PASTE, shortcut_text="Ctrl+V", is_enabled=False),
         MenuFlyoutSeparator(),
-        ToggleMenuFlyoutItem("Word Wrap", is_checked=True),
+        MenuFlyoutSubItem(
+            "Export As",
+            icon=Symbol.DOWNLOAD,
+            items=[
+                MenuFlyoutItem("Export PNG", on_click=lambda: setattr(menu_status, "text", "Submenu: Export PNG")),
+                MenuFlyoutItem("Export PDF", on_click=lambda: setattr(menu_status, "text", "Submenu: Export PDF")),
+                MenuFlyoutItem("Export XAML", on_click=lambda: setattr(menu_status, "text", "Submenu: Export XAML")),
+            ],
+        ),
+        ToggleMenuFlyoutItem("Word Wrap", is_checked=True, on_click=lambda: setattr(menu_status, "text", "Toggled: Word Wrap")),
     ])
     m_btn = Button(content="Open MenuFlyout", icon=Symbol.MENU, horizontal_alignment=HorizontalAlignment.LEFT)
     m_btn.click += lambda: menu.show_at(m_btn)
-
-    fly_btn = Button(content="Open Flyout", horizontal_alignment=HorizontalAlignment.LEFT)
-    fly = Flyout(content=TextBlock("Light-dismiss Fluent Flyout!", padding=12))
-    fly_btn.click += lambda: fly.show_at(fly_btn)
-
-    dlg_btn = Button(
-        content="Open ContentDialog",
-        variant="accent",
-        horizontal_alignment=HorizontalAlignment.LEFT,
-        on_click=lambda: ContentDialog(
-            title="Save changes?",
-            content="Do you want to save your changes before exiting?",
-            primary_button_text="Save",
-            secondary_button_text="Don't Save",
-            close_button_text="Cancel",
-        ).show(win),
+    menu_opts = StackPanel(padding=(14, 12), spacing=8, children=[
+        TextBlock(text="Menu Status", font_size=13, font_weight="semibold"),
+        menu_status,
+        TextBlock(text="Hover or click 'Export As' inside the menu to open a cascading submenu.", font_size=12, foreground=palette.text_secondary, text_wrapping="wrap"),
+    ])
+    ex2 = ControlExample(
+        "MenuFlyout & Cascading Submenu",
+        m_btn,
+        'menu = MenuFlyout([\n  MenuFlyoutItem("Copy", shortcut_text="Ctrl+C"),\n  MenuFlyoutSubItem("Export As", items=[MenuFlyoutItem("PNG")]),\n])',
+        options_panel=menu_opts,
     )
-    ToolTipService.set_tool_tip(dlg_btn, ToolTip("Opens a modal Fluent ContentDialog"))
-    ex2 = ControlExample("MenuFlyout, Flyout, ContentDialog & ToolTip", WrapPanel(item_spacing=12, line_spacing=10, children=[m_btn, fly_btn, dlg_btn]), 'ContentDialog(title="Save?", primary_button_text="Save").show(window)')
 
-    exp = Expander(header="Collapsible Expander Card", content=TextBlock("Expanded content rendered inside the card.", padding=8), is_expanded=True, width=420, horizontal_alignment=HorizontalAlignment.LEFT)
-    ex3 = ControlExample("Expander", exp, 'Expander(header="Details", content=TextBlock("Body"), is_expanded=True)')
-    return _page_shell([hdr, ex1, ex2, ex3])
+    # 3. Flyout with placement selector
+    fly_body = StackPanel(padding=14, spacing=8, children=[
+        TextBlock(text="Light-Dismiss Flyout", font_size=14, font_weight="semibold"),
+        TextBlock(text="Click outside or press Escape to dismiss.", font_size=12, foreground=palette.text_secondary),
+    ])
+    fly = Flyout(content=fly_body, placement="bottom")
+    fly_btn = Button(content="Open Flyout", icon=Symbol.INFO, horizontal_alignment=HorizontalAlignment.LEFT)
+    fly_btn.click += lambda: fly.show_at(fly_btn)
+    ex3 = ControlExample(
+        "Flyout with Placement",
+        fly_btn,
+        'flyout = Flyout(content=panel, placement="bottom")\nflyout.show_at(button)',
+        property_specs=[PropertySpec("placement", "Placement", "choice", ["bottom", "top", "left", "right"])],
+        target=fly,
+    )
+
+    # 4. Modal ContentDialog with live result readout
+    dlg_result_lbl = TextBlock(text="Dialog result: (not opened yet)", font_size=12, foreground=palette.text_secondary, text_wrapping="wrap")
+    include_secondary = CheckBox(content="Include Secondary Button", is_checked=True)
+
+    def _open_dialog() -> None:
+        dlg = ContentDialog(
+            title="Save changes before closing?",
+            content="Your unsaved edits will be lost if you close without saving.",
+            primary_button_text="Save",
+            secondary_button_text="Don't Save" if include_secondary.is_checked else "",
+            close_button_text="Cancel",
+        )
+        res = dlg.show(win)
+        setattr(dlg_result_lbl, "text", f"Dialog result: {res.value}")
+
+    dlg_btn = Button(content="Show ContentDialog", icon=Symbol.SAVE, variant="accent", horizontal_alignment=HorizontalAlignment.LEFT, on_click=_open_dialog)
+    dlg_opts = StackPanel(padding=(14, 12), spacing=8, children=[
+        TextBlock(text="Dialog Options", font_size=13, font_weight="semibold"),
+        include_secondary,
+        dlg_result_lbl,
+    ])
+    ex4 = ControlExample(
+        "ContentDialog (Primary / Secondary / Close)",
+        dlg_btn,
+        'res = ContentDialog(title="Save?", content="Save changes?", primary_button_text="Save", secondary_button_text="Don\'t Save", close_button_text="Cancel").show(window)',
+        options_panel=dlg_opts,
+    )
+
+    # 5. Expander with PropertyExplorer
+    exp = Expander(
+        header="Collapsible Fluent Expander",
+        content=StackPanel(padding=10, spacing=6, children=[
+            TextBlock(text="Expander hosts collapsible structured content without cluttering the page.", font_size=13, text_wrapping="wrap"),
+            Button(content="Nested Action", variant="subtle", horizontal_alignment=HorizontalAlignment.LEFT),
+        ]),
+        is_expanded=True,
+        width=420,
+        horizontal_alignment=HorizontalAlignment.LEFT,
+    )
+    ex5 = ControlExample(
+        "Expander",
+        exp,
+        'Expander(header="Details", content=content_panel, is_expanded=True)',
+        property_specs=[
+            PropertySpec("is_expanded", "IsExpanded", "bool"),
+            PropertySpec("header", "Header", "text"),
+        ],
+        target=exp,
+    )
+
+    # 6. ToolTip showcase
+    tip_b1 = Button(content="Hover: Standard Tip", horizontal_alignment=HorizontalAlignment.LEFT)
+    tip_b2 = Button(content="Hover: Save Shortcut", icon=Symbol.SAVE, variant="accent", horizontal_alignment=HorizontalAlignment.LEFT)
+    tip_b3 = Button(content="", icon=Symbol.INFO, variant="subtle", horizontal_alignment=HorizontalAlignment.LEFT)
+    ToolTipService.set_tool_tip(tip_b1, ToolTip("Displays contextual help on hover"))
+    ToolTipService.set_tool_tip(tip_b2, ToolTip("Save document (Ctrl+S)"))
+    ToolTipService.set_tool_tip(tip_b3, ToolTip("More information about this control"))
+    ex6 = ControlExample(
+        "ToolTipService Hover Callouts",
+        WrapPanel(item_spacing=12, line_spacing=10, children=[tip_b1, tip_b2, tip_b3]),
+        'ToolTipService.set_tool_tip(button, ToolTip("Save document (Ctrl+S)"))',
+        description="Hover any control for a short delay to inspect its Fluent ToolTip overlay.",
+    )
+
+    return _page_shell([hdr, ex1, ex2, ex3, ex4, ex5, ex6])
 
 
-def build_status_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Status & Notifications", "Status & Notifications", "InfoBar severity banners, TeachingTip callouts, and Progress indicators.", "pyfluentui.controls.InfoBar", on_home)
+def build_status_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Status", "Status & Notifications", "InfoBar severity banners, TeachingTip callouts, and Progress indicators.", "pyfluentui.controls.InfoBar", on_home, is_favorite, on_toggle_favorite)
 
     bars = StackPanel(
         spacing=10,
@@ -555,18 +849,30 @@ def build_status_page(on_home: Callable[[], None]) -> ScrollViewer:
     return _page_shell([hdr, ex1, ex2])
 
 
-def build_datetime_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Date & Time", "Date & Time Pickers", "CalendarView month grid, DatePicker, and 12/24-hour TimePicker.", "pyfluentui.controls.CalendarView", on_home)
+def build_datetime_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Date & Time", "Date & Time Pickers", "CalendarView month grid, CalendarDatePicker, DatePicker, and TimePicker.", "pyfluentui.controls.CalendarDatePicker", on_home, is_favorite, on_toggle_favorite)
 
-    cal = CalendarView(horizontal_alignment=HorizontalAlignment.LEFT)
+    cdp = CalendarDatePicker(header="Departure Date", placeholder_text="Pick a date", date=datetime.date.today(), horizontal_alignment=HorizontalAlignment.LEFT)
     dp = DatePicker(header="Due Date", date=datetime.date.today(), horizontal_alignment=HorizontalAlignment.LEFT)
     tp = TimePicker(header="Alarm Time", time=datetime.time(9, 30), horizontal_alignment=HorizontalAlignment.LEFT)
-    ex1 = ControlExample("CalendarView, DatePicker & TimePicker", StackPanel(spacing=14, children=[dp, tp, cal]), 'CalendarView()\nDatePicker(header="Due Date")\nTimePicker(header="Alarm Time")')
-    return _page_shell([hdr, ex1])
+    ex1 = ControlExample(
+        "CalendarDatePicker, DatePicker & TimePicker",
+        StackPanel(spacing=14, children=[cdp, dp, tp]),
+        'CalendarDatePicker(header="Departure", placeholder_text="Pick a date")\nDatePicker(header="Due Date")\nTimePicker(header="Alarm Time")',
+        property_specs=[
+            PropertySpec("placeholder_text", "PlaceholderText", "text"),
+            PropertySpec("is_enabled", "IsEnabled", "bool"),
+        ],
+        target=cdp,
+    )
+
+    cal = CalendarView(horizontal_alignment=HorizontalAlignment.LEFT)
+    ex2 = ControlExample("Inline CalendarView", cal, "CalendarView()")
+    return _page_shell([hdr, ex1, ex2])
 
 
-def build_media_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Media", "Media & WebView", "Fluent MediaPlayer transport controls and WebView host with optional WebView2/pywebview.", "pyfluentui.controls.MediaPlayer", on_home)
+def build_media_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Media", "Media & WebView", "Fluent MediaPlayer transport controls and WebView host with optional WebView2/pywebview.", "pyfluentui.controls.MediaPlayer", on_home, is_favorite, on_toggle_favorite)
 
     mp = MediaPlayer(source="fluent_demo_clip.mp4", duration=120.0, position=42.0, width=460, height=220, horizontal_alignment=HorizontalAlignment.LEFT)
     wv = WebView(source="https://learn.microsoft.com/windows/apps/winui/winui3/", width=460, height=200, horizontal_alignment=HorizontalAlignment.LEFT)
@@ -574,19 +880,19 @@ def build_media_page(on_home: Callable[[], None]) -> ScrollViewer:
     return _page_shell([hdr, ex1])
 
 
-def build_icons_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Icons", "Vector Icon System", "Crisp 24x24 geometric vector icons rendered natively across Windows, Linux, and macOS.", "pyfluentui.icons.Symbol", on_home)
+def build_icons_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Design", "Vector Icon System", "Crisp 24x24 geometric vector icons rendered natively across Windows, Linux, and macOS.", "pyfluentui.icons.Symbol", on_home, is_favorite, on_toggle_favorite)
     grid = WrapPanel(item_spacing=10, line_spacing=10)
     for name in IconRegistry.instance().available_names():
-        card = ThemedCard(width=116, height=78, padding=8, spacing=6)
+        card = ThemedCard(width=118, height=82, padding=8, spacing=6)
         card.add_child(SymbolIcon(symbol=name, width=22, height=22, horizontal_alignment=HorizontalAlignment.CENTER))
-        card.add_child(TextBlock(text=name, font_size=11, text_alignment="center"))
+        card.add_child(TextBlock(text=name, font_size=12, text_alignment="center"))
         grid.add_child(card)
     return _page_shell([hdr, grid])
 
 
-def build_themes_page(app: Application, on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Styles & Themes", "Themes & Fluent Materials", "Live Light, Dark, HighContrast, and System theme switching plus semantic materials.", "pyfluentui.styling.ThemeManager", on_home)
+def build_themes_page(app: Application, on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Styles & Themes", "Themes & Fluent Materials", "Live Light, Dark, HighContrast, and System theme switching plus semantic materials.", "pyfluentui.styling.ThemeManager", on_home, is_favorite, on_toggle_favorite)
     palette = ThemeManager.instance().palette
 
     mode_row = WrapPanel(item_spacing=10, line_spacing=8)
@@ -599,29 +905,43 @@ def build_themes_page(app: Application, on_home: Callable[[], None]) -> ScrollVi
     for kind in MaterialKind:
         mat = resolve_material(kind, palette)
         mcard = StackPanel(
-            width=210, padding=14, spacing=4,
+            width=218, height=88, padding=14, spacing=4,
             background=mat.fill, border_brush=mat.border, border_thickness=1.0, corner_radius=8.0, elevation=mat.elevation_depth,
         )
         mcard.add_child(TextBlock(text=f"{kind.value.capitalize()} Material", font_size=13, font_weight="semibold"))
-        mcard.add_child(TextBlock(text=mat.fill.upper(), font_family="Consolas", font_size=11, foreground=palette.text_secondary))
-        if mat.is_simulated:
-            mcard.add_child(TextBlock(text="Cross-platform tinted fallback", font_size=11, foreground=palette.text_secondary))
+        mcard.add_child(TextBlock(text=mat.fill.upper(), font_family="Consolas", font_size=12, foreground=palette.text_secondary))
+        fallback_note = "Cross-platform tinted fallback" if mat.is_simulated else "Opaque Fluent surface"
+        mcard.add_child(TextBlock(text=fallback_note, font_size=12, foreground=palette.text_secondary))
         mats_row.add_child(mcard)
 
     swatches = WrapPanel(item_spacing=10, line_spacing=10)
     for name, color in palette.to_resource_dict().items():
         if isinstance(color, str) and color.startswith("#"):
-            tile = ThemedCard(width=164, padding=10, spacing=4)
-            tile.add_child(Canvas(height=26, background=color))
+            tile = ThemedCard(width=172, padding=10, spacing=5)
+            swatch_box = Canvas(
+                height=26,
+                background=color,
+                border_brush=palette.border,
+                border_thickness=1.0,
+                corner_radius=4.0,
+            )
+            tile.add_child(swatch_box)
             tile.add_child(TextBlock(text=name, font_size=12, font_weight="semibold"))
-            tile.add_child(TextBlock(text=color.upper(), font_family="Consolas", font_size=11, foreground=palette.text_secondary))
+            tile.add_child(TextBlock(text=color.upper(), font_family="Consolas", font_size=12, foreground=palette.text_secondary))
             swatches.add_child(tile)
 
-    return _page_shell([hdr, mode_row, TextBlock(text="Fluent Materials", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT), mats_row, TextBlock(text="Semantic Color Tokens", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT), swatches])
+    return _page_shell([
+        hdr,
+        mode_row,
+        TextBlock(text="Fluent Materials", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT),
+        mats_row,
+        TextBlock(text="Semantic Color Tokens", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT),
+        swatches,
+    ])
 
 
-def build_resources_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Styles & Themes", "Typography, Spacing & Resources", "WinUI 3 Type Ramp, 4px base SpacingScale, and ResourceDictionary lookup.", "pyfluentui.styling.TypographyRamp", on_home)
+def build_resources_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Styles & Themes", "Typography, Spacing & Resources", "WinUI 3 Type Ramp, 4px base SpacingScale, and ResourceDictionary lookup.", "pyfluentui.styling.TypographyRamp", on_home, is_favorite, on_toggle_favorite)
     palette = ThemeManager.instance().palette
 
     typo_card = ThemedCard(padding=18, spacing=10)
@@ -630,18 +950,18 @@ def build_resources_page(on_home: Callable[[], None]) -> ScrollViewer:
         typo_card.add_child(TextBlock(text=f"{name} ({int(tok.font_size)}px, {tok.font_weight})", font_size=tok.font_size, font_weight=tok.font_weight, horizontal_alignment=HorizontalAlignment.LEFT))
 
     space_card = ThemedCard(padding=18, spacing=8)
-    space_card.add_child(TextBlock(text="Spacing Scale (4px..48px)", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT))
-    for sp in [4, 8, 12, 16, 20, 24, 32, 40, 48]:
+    space_card.add_child(TextBlock(text="Spacing Scale (4px..64px)", font_size=18, font_weight="semibold", horizontal_alignment=HorizontalAlignment.LEFT))
+    for sp in [4, 8, 12, 16, 20, 24, 32, 40, 48, 64]:
         row = StackPanel(orientation=Orientation.HORIZONTAL, spacing=12)
-        row.add_child(TextBlock(text=f"{sp:2d}px", font_family="Consolas", font_size=12, width=44))
-        row.add_child(Canvas(width=sp * 4.0, height=14, background=palette.accent))
+        row.add_child(TextBlock(text=f"{sp:2d}px", font_family="Consolas", font_size=12, width=48))
+        row.add_child(Canvas(width=sp * 4.0, height=14, background=palette.accent, corner_radius=3.0))
         space_card.add_child(row)
 
     return _page_shell([hdr, typo_card, space_card])
 
 
-def build_advanced_page(on_home: Callable[[], None]) -> ScrollViewer:
-    hdr = make_page_header("Advanced", "Advanced Controls & MVVM", "ColorPicker, DataGrid, and live Two-Way MVVM Data Binding.", "pyfluentui.binding.Binding", on_home)
+def build_advanced_page(on_home: Callable[[], None], is_favorite: bool = False, on_toggle_favorite: Callable[[bool], None] | None = None) -> ScrollViewer:
+    hdr = make_page_header("Advanced", "Advanced Controls & MVVM", "ColorPicker, DataGrid, and live Two-Way MVVM Data Binding.", "pyfluentui.binding.Binding", on_home, is_favorite, on_toggle_favorite)
 
     class DemoVM(ObservableObject):
         def __init__(self) -> None:
@@ -672,7 +992,7 @@ def build_search_results_page(query: str, entries: list[GalleryEntry], navigate_
     if not entries:
         return _page_shell([
             hdr,
-            InfoBar(title="No results found", message=f"No controls matched {query!r}. Try 'Button', 'Grid', 'Theme', or 'DataGrid'.", severity=InfoBarSeverity.WARNING, is_closable=False),
+            InfoBar(title="No results found", message=f"No controls matched {query!r}. Try 'Button', 'SplitView', 'Theme', or 'CalendarDatePicker'.", severity=InfoBarSeverity.WARNING, is_closable=False),
         ])
     tiles = WrapPanel(orientation=Orientation.HORIZONTAL, item_spacing=12, line_spacing=12)
     for entry in entries:

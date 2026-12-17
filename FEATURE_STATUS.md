@@ -9,10 +9,10 @@ Status values: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `VERIFIED`
 | `Application` & `Window` | `VERIFIED` | Phase 1 complete |
 | `Backend` (`TkinterBackend`, `CanvasRenderer`, `MockBackend`) | `VERIFIED` | Phase 1 complete |
 | Events & RoutedEvents | `VERIFIED` | Phase 1 complete |
-| Basic Controls (17 controls) | `VERIFIED` | Phase 2 complete |
-| Layout Engine (8 panels + `Panel` base) | `VERIFIED` | Phase 3 complete |
-| Fluent Styling, Themes, Resources, Animations | `VERIFIED` | Phase 4 complete |
-| Advanced Controls (31 controls) | `VERIFIED` | Phase 5 complete |
+| Basic Controls (17 controls) | `VERIFIED` | Phase 2 + Phase 8 completed properties (`command`, `tick_placement`, `validation_state`) |
+| Layout Engine (9 panels + `Panel` base) | `VERIFIED` | Includes `SplitView` with Inline/Compact/Overlay modes |
+| Fluent Styling, Themes, Resources, Animations | `VERIFIED` | Phase 4 complete + `SpacingScale.SPACE_64` |
+| Advanced Controls (34+ controls) | `VERIFIED` | Includes `ItemsRepeater`, `CalendarDatePicker`, `MenuFlyoutSubItem` |
 | Data Binding & `ObservableCollection` | `VERIFIED` | Phase 6 complete |
 | MVVM (`ViewModel`, `RelayCommand`, `ViewModelLocator`) | `VERIFIED` | Phase 6 complete |
 | Navigation (`NavigationFrame`, `Page`, `NavigationService`) | `VERIFIED` | Phase 6 complete |
@@ -22,4 +22,4 @@ Status values: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `VERIFIED`
 | Documentation & Packaging | `VERIFIED` | Architecture, design system, cross-platform, visual regression docs + wheel |
 | Cross-Platform Abstraction (`platforms/`) | `VERIFIED` | Linux X11 runtime verified; Windows/macOS unit-tested via mocks |
 | Custom Rendering Engine (`rendering/`) | `VERIFIED` | `DrawingContext`, `Renderer` cache, `AnimationManager`, vector icons |
-| Visual Regression Suite | `VERIFIED` | 6 reference screenshots captured & verified on Linux X11 |
+| Visual Regression Suite | `VERIFIED` | 14 screenshots captured & verified across Light, Dark & Narrow layouts on Linux X11 |

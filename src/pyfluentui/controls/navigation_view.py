@@ -126,6 +126,12 @@ class NavigationView(ContentControl):
     is_settings_visible_property = DependencyProperty.register(
         "is_settings_visible", bool, object, PropertyMetadata(default_value=True, coerce_value_callback=lambda _o, v: coerce_bool(v), affects_render=True)
     )
+    is_back_button_visible_property = DependencyProperty.register(
+        "is_back_button_visible", bool, object, PropertyMetadata(default_value=False, coerce_value_callback=lambda _o, v: coerce_bool(v), affects_render=True)
+    )
+    is_back_enabled_property = DependencyProperty.register(
+        "is_back_enabled", bool, object, PropertyMetadata(default_value=False, coerce_value_callback=lambda _o, v: coerce_bool(v), affects_render=True)
+    )
     selected_item_property = DependencyProperty.register(
         "selected_item",
         Any,
@@ -147,11 +153,14 @@ class NavigationView(ContentControl):
     open_pane_length: float = open_pane_length_property  # type: ignore[assignment]
     compact_pane_length: float = compact_pane_length_property  # type: ignore[assignment]
     is_settings_visible: bool = is_settings_visible_property  # type: ignore[assignment]
+    is_back_button_visible: bool = is_back_button_visible_property  # type: ignore[assignment]
+    is_back_enabled: bool = is_back_enabled_property  # type: ignore[assignment]
     selected_item: Any = selected_item_property  # type: ignore[assignment]
     compact_mode_threshold_width: float = compact_mode_threshold_width_property  # type: ignore[assignment]
 
     selection_changed: Event[NavigationViewSelectionChangedEventArgs] = Event()
     item_invoked: Event[NavigationViewItemInvokedEventArgs] = Event()
+    back_requested: Event[EventArgs] = Event()
 
     def __init__(
         self,
@@ -280,7 +289,10 @@ class NavigationView(ContentControl):
         px, py = args.position.x, args.position.y
         for rect, target, _ in self._item_hit_rects:
             if rect.left <= px <= rect.right and rect.top <= py <= rect.bottom:
-                if target == "__toggle_pane__":
+                if target == "__back_btn__":
+                    if self.is_back_enabled:
+                        self.back_requested(EventArgs())
+                elif target == "__toggle_pane__":
                     self._user_toggled_pane = True
                     self.is_pane_open = not self.is_pane_open
                 elif isinstance(target, NavigationViewItem) and target.is_enabled:
@@ -425,28 +437,60 @@ class NavigationView(ContentControl):
             canvas.create_rectangle(pw, 0, w, h, fill=palette.background, outline="", tags=("fluent",))
             canvas.create_line(pw, 0, pw, h, fill=palette.divider, tags=("fluent",))
 
-            # Hamburger toggle button
-            toggle_rect = Rect(6.0, 8.0, 36.0, 32.0)
-            self._item_hit_rects.append((toggle_rect, "__toggle_pane__", 0))
-            if self._hover_target == "__toggle_pane__":
-                renderer.draw_rounded_rect(canvas, toggle_rect.x, toggle_rect.y, toggle_rect.width, toggle_rect.height, radius=4.0, fill=palette.subtle_fill_hover, outline="")
-            renderer.draw_vector_icon(canvas, Symbol.MENU, toggle_rect.x + 10.0, toggle_rect.y + 8.0, 16.0, palette.text_primary)
-
-            if pane_open and self.pane_title:
-                title_max = max(20.0, pw - 58.0)
-                title_txt = self._fit_text(self.pane_title, title_max, 14, "semibold")
-                renderer.draw_text_aligned(
-                    canvas, title_txt, 48.0, 8.0, title_max, 32.0,
-                    color=palette.text_primary, font=make_tk_font(self.font_family, 14, "semibold"),
-                    h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
+            # Optional Back button + Hamburger toggle button
+            if self.is_back_button_visible and not pane_open:
+                back_rect = Rect(6.0, 8.0, 36.0, 32.0)
+                self._item_hit_rects.append((back_rect, "__back_btn__", 0))
+                if self._hover_target == "__back_btn__" and self.is_back_enabled:
+                    renderer.draw_rounded_rect(canvas, back_rect.x, back_rect.y, back_rect.width, back_rect.height, radius=4.0, fill=palette.subtle_fill_hover, outline="")
+                renderer.draw_vector_icon(
+                    canvas, Symbol.BACK, back_rect.x + 10.0, back_rect.y + 8.0, 16.0,
+                    palette.text_primary if self.is_back_enabled else palette.text_disabled,
                 )
+                toggle_rect = Rect(6.0, 42.0, 36.0, 32.0)
+                self._item_hit_rects.append((toggle_rect, "__toggle_pane__", 0))
+                if self._hover_target == "__toggle_pane__":
+                    renderer.draw_rounded_rect(canvas, toggle_rect.x, toggle_rect.y, toggle_rect.width, toggle_rect.height, radius=4.0, fill=palette.subtle_fill_hover, outline="")
+                renderer.draw_vector_icon(canvas, Symbol.MENU, toggle_rect.x + 10.0, toggle_rect.y + 8.0, 16.0, palette.text_primary)
+            else:
+                tx_start = 6.0
+                if self.is_back_button_visible:
+                    back_rect = Rect(6.0, 8.0, 34.0, 32.0)
+                    self._item_hit_rects.append((back_rect, "__back_btn__", 0))
+                    if self._hover_target == "__back_btn__" and self.is_back_enabled:
+                        renderer.draw_rounded_rect(canvas, back_rect.x, back_rect.y, back_rect.width, back_rect.height, radius=4.0, fill=palette.subtle_fill_hover, outline="")
+                    renderer.draw_vector_icon(
+                        canvas,
+                        Symbol.BACK,
+                        back_rect.x + 9.0,
+                        back_rect.y + 8.0,
+                        16.0,
+                        palette.text_primary if self.is_back_enabled else palette.text_disabled,
+                    )
+                    tx_start = 42.0
+
+                toggle_rect = Rect(tx_start, 8.0, 36.0, 32.0)
+                self._item_hit_rects.append((toggle_rect, "__toggle_pane__", 0))
+                if self._hover_target == "__toggle_pane__":
+                    renderer.draw_rounded_rect(canvas, toggle_rect.x, toggle_rect.y, toggle_rect.width, toggle_rect.height, radius=4.0, fill=palette.subtle_fill_hover, outline="")
+                renderer.draw_vector_icon(canvas, Symbol.MENU, toggle_rect.x + 10.0, toggle_rect.y + 8.0, 16.0, palette.text_primary)
+
+                if pane_open and self.pane_title:
+                    title_x = tx_start + 40.0
+                    title_max = max(20.0, pw - title_x - 12.0)
+                    title_txt = self._fit_text(self.pane_title, title_max, 14, "semibold")
+                    renderer.draw_text_aligned(
+                        canvas, title_txt, title_x, 8.0, title_max, 32.0,
+                        color=palette.text_primary, font=make_tk_font(self.font_family, 14, "semibold"),
+                        h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
+                    )
 
             # Footer reserve
             footer_items = list(self.footer_menu_items)
             if self.is_settings_visible:
                 footer_items.append(self._settings_item)
             footer_h = len(footer_items) * 38.0 + 16.0
-            menu_top = 90.0 if (self._pane_search_box is not None and pane_open) else 48.0
+            menu_top = 90.0 if (self._pane_search_box is not None and pane_open) else (80.0 if (self.is_back_button_visible and not pane_open) else 48.0)
             menu_bottom = h - footer_h
 
             y = menu_top - self._pane_scroll_y

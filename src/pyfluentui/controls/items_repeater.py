@@ -10,6 +10,7 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs
 from pyfluentui.layout.panel import Panel
+from pyfluentui.layout.stack_panel import StackPanel
 from pyfluentui.styling.theme_manager import ThemeManager
 from pyfluentui.utilities.geometry import Orientation, Rect, Size, Thickness
 from pyfluentui.utilities.validation import coerce_float, validate_non_negative
@@ -88,9 +89,9 @@ class ItemsRepeater(Panel):
             new_src.collection_changed += self._collection_handler
         self._rebuild_items()
 
-    def _default_item_element(self, item: Any) -> Panel:
+    def _default_item_element(self, item: Any) -> StackPanel:
         palette = ThemeManager.instance().palette
-        row = Panel(
+        row = StackPanel(
             padding=Thickness(12.0, 8.0, 12.0, 8.0),
             corner_radius=6.0,
             border_thickness=1.0,

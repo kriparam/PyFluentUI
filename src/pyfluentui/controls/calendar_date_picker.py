@@ -134,19 +134,30 @@ class CalendarDatePicker(Control):
             )
 
         fill, border, fg, elev = resolve_interactive_colors(self)
-        renderer.draw_fluent_surface(
+        if self.is_focused:
+            renderer.draw_rounded_rect(
+                canvas, 0.5, hdr_h + 0.5, self.actual_width - 1.0, box_h - 1.0,
+                radius=4.0, fill="", outline=palette.focus_stroke, outline_width=2.0,
+            )
+            pad = 2.0
+        else:
+            pad = 0.0
+        renderer.draw_rounded_rect(
             canvas,
-            0.0,
-            hdr_h,
-            self.actual_width,
-            box_h,
+            pad,
+            hdr_h + pad,
+            max(1.0, self.actual_width - pad * 2),
+            max(1.0, box_h - pad * 2),
             radius=4.0,
             fill=fill,
-            border=border,
-            elevation_line=elev,
-            focused=self.is_focused,
-            focus_stroke=palette.focus_stroke,
+            outline=border,
+            outline_width=1.0,
         )
+        if elev and not self.is_focused:
+            canvas.create_line(
+                4.0, hdr_h + box_h - 1.0, max(5.0, self.actual_width - 4.0), hdr_h + box_h - 1.0,
+                fill=elev, width=1.0, tags=("fluent",),
+            )
 
         text = self.date.strftime(self.date_format) if isinstance(self.date, datetime.date) else self.placeholder_text
         text_color = fg if isinstance(self.date, datetime.date) else palette.text_secondary

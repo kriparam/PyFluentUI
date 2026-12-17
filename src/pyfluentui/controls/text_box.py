@@ -406,7 +406,7 @@ class TextBox(Control):
             canvas,
             0.0,
             box_y,
-            self.actual_width,
+            max(1.0, self.actual_width - 1.0),
             box_h,
             radius=self.corner_radius,
             fill=bg,

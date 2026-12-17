@@ -9,8 +9,10 @@ from typing import Any
 from pyfluentui.controls.text_box import TextBox
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs
+from pyfluentui.icons.icon_source import Symbol
 from pyfluentui.styling.theme_manager import ThemeManager
 from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.utilities.geometry import Rect
 
 
 @dataclass(slots=True)
@@ -119,3 +121,33 @@ class AutoSuggestBox(TextBox):
     def _detach_tree(self) -> None:
         self._close_suggestions()
         super()._detach_tree()
+
+    def _right_reserve(self, show_clear: bool) -> float:
+        return 48.0 if show_clear else 28.0
+
+    def render_control(self, backend: Any, host: Any) -> None:
+        super().render_control(backend, host)
+        renderer = backend.renderer
+        if renderer is None:
+            return
+        canvas = host.native
+        palette = self.theme_palette
+        header_h, desc_h = self._layout_metrics()
+        box_h = max(24.0, self.actual_height - header_h - desc_h)
+        show_clear = self.clear_button_enabled and bool(self.text) and self.is_enabled and not self.is_read_only
+        sx = self.actual_width - (42.0 if show_clear else 22.0)
+        sy = header_h + box_h / 2.0 - 6.0
+        renderer.draw_vector_icon(
+            canvas,
+            Symbol.SEARCH,
+            sx,
+            sy,
+            12.0,
+            palette.text_secondary if self.is_enabled else palette.text_disabled,
+        )
+        hit = canvas.create_rectangle(
+            sx - 4.0, header_h + 2.0, sx + 16.0, header_h + box_h - 2.0,
+            fill="", outline="", tags=("fluent", "fluent_search_btn"),
+        )
+        canvas.tag_bind(hit, "<Button-1>", lambda _e: self.submit_query())
+        _ = Rect

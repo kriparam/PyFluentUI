@@ -8,17 +8,17 @@
 
 | OS | Status | Notes |
 |---|---|---|
-| **Linux (X11 / Tk 8.6)** | **Tested & Verified** | Verified interactively & via 48 automated tests on Ubuntu X11 (`DISPLAY=:1`). |
+| **Linux (X11 / Tk 8.6)** | **Tested & Verified** | Verified interactively & via 58 automated tests on Ubuntu X11 (`DISPLAY=:1`). |
 | **Windows 10 / 11** | Adapter implemented; not yet run on a Windows host | Includes optional `ctypes` DPI, DWM dark titlebar/Mica, and `winreg` theme detection in `platforms/windows/`. |
 | **macOS** | Adapter implemented; not yet run on a macOS host | Includes `AppleInterfaceStyle` dark-mode detection and `SF Pro`/`Helvetica Neue` font resolution in `platforms/macos/`. |
 
 ## Key Capabilities
 
-- **WinUI 3 Gallery-Inspired Controls Gallery**: Searchable grouped `NavigationView`, Hero Home Page, 17 category/control pages, live interactive `PropertyExplorer`, Python syntax-highlighted `CodeViewer` with clipboard copy, responsive narrow-window collapse, and live theme switching.
+- **WinUI 3 Gallery-Inspired Controls Gallery**: Searchable grouped `NavigationView` with Back navigation, Hero Home Page with Favorites/Recent/Quick Links, 17 category/control pages, interactive `PropertyExplorer` (sliders, color chips, Reset), scrollable syntax-highlighted `CodeViewer`, responsive `< 680px` stacking, and live theme switching.
 - **Custom Rendering Engine (`rendering/` & `CanvasRenderer`)**: Retained `RenderNode` / `DrawingContext`, render signature caching, soft elevation shadows, 12-step rounded rectangles, pixel-exact DIP font sizing, and 49 geometric 24x24 vector icons (`icons/`).
-- **Fluent Design System (`styling/`)**: Light, Dark, HighContrast, and System themes; semantic color tokens; `SpacingScale` (4px..48px); `TypographyRamp`; `SurfaceMaterial` (`Solid`, `Subtle`, `Elevated`, `Acrylic`, `Mica`, `Card`, `Dialog`).
+- **Fluent Design System (`styling/`)**: Light, Dark, HighContrast, and System themes; semantic color tokens; `SpacingScale` (4px..64px); `TypographyRamp`; `SurfaceMaterial` (`Solid`, `Subtle`, `Elevated`, `Acrylic`, `Mica`, `Card`, `Dialog`).
 - **Cross-Platform Abstraction (`platforms/`)**: Capability-based adapters cleanly separated from framework core.
-- **45+ Controls, 8 Layout Panels, Binding, MVVM, Navigation & Safe XAML**.
+- **48+ Controls (`ItemsRepeater`, `CalendarDatePicker`, `MenuFlyoutSubItem`, etc.), 9 Layout Containers (`SplitView`, `Grid`, `StackPanel`, etc.), Binding, MVVM, Navigation & Safe XAML**.
 
 ## Installation
 

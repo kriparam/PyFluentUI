@@ -64,15 +64,17 @@ class AppBarButton(ButtonBase):
         canvas = host.native
         palette = self.theme_palette
         renderer.clear(canvas)
+        in_cbar = type(self.parent).__name__ == "CommandBar"
+        base_bg = palette.layer if in_cbar else resolve_parent_background(self)
         try:
-            canvas.configure(bg=resolve_parent_background(self))
+            canvas.configure(bg=base_bg)
         except Exception:
             pass
         state = self.current_visual_state
         fill = (
             palette.subtle_fill_pressed
             if state == VisualState.PRESSED
-            else (palette.subtle_fill_hover if state == VisualState.POINTER_OVER else resolve_parent_background(self))
+            else (palette.subtle_fill_hover if state == VisualState.POINTER_OVER else base_bg)
         )
         fg = palette.text_disabled if not self.is_enabled else palette.text_primary
         renderer.draw_rounded_rect(canvas, 2.0, 2.0, max(1.0, self.actual_width - 4.0), max(1.0, self.actual_height - 4.0), radius=4.0, fill=fill, outline="")
