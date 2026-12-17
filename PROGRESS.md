@@ -23,10 +23,12 @@
 - Implemented Light/Dark/System themes, semantic color palettes, typography ramp, brushes, `ResourceDictionary`, `Style`, `ControlTemplate`, and `PropertyAnimation` with live theme switching verified in real Tkinter integration tests (30/30 tests passing).
 
 ## Phase 5 — Advanced Controls
-- **Status**: `IN_PROGRESS`
+- **Status**: `VERIFIED`
+- Implemented `IconRegistry`/`IconSource`/`SymbolIcon`/`FontIcon`/`PathIcon`/`ImageIcon` and all 31+ advanced WinUI-inspired controls (`NavigationView`, `TabView`, `CommandBar`, `AppBarButton`, `AppBarToggleButton`, `AppBarSeparator`, `InfoBar`, `ContentDialog`, `TeachingTip`, `Flyout`, `MenuFlyout`, `ToolTip`, `Expander`, `BreadcrumbBar`, `TreeView`, `ListView`, `GridView`, `DataGrid`, `RatingControl`, `NumberBox`, `CalendarView`, `DatePicker`, `TimePicker`, `ColorPicker`, `AutoSuggestBox`, `RichEditBox`, `Pivot`, `SplitButton`, `DropDownButton`, `ToggleSplitButton`, `SelectorBar`, `WebView`, `MediaPlayer`).
+- Verified with unit tests and real-Tkinter integration tests (35/35 passing).
 
 ## Phase 6 — Data Binding, MVVM, Navigation & Icons
-- **Status**: `NOT_STARTED`
+- **Status**: `IN_PROGRESS`
 
 ## Phase 7 — XAML-like Declarative UI
 - **Status**: `NOT_STARTED`
