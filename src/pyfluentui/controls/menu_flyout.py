@@ -5,13 +5,15 @@ from __future__ import annotations
 import tkinter as tk
 from typing import Any, Callable
 
+from pyfluentui.backend.canvas_renderer import CanvasRenderer
 from pyfluentui.core.dependency_property import DependencyObject
 from pyfluentui.core.framework_element import FrameworkElement
 from pyfluentui.events.commands import ICommand
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs, RoutedEventArgs
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.theme_manager import ThemeManager
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 
 
 class MenuFlyoutItemBase(DependencyObject):
@@ -135,8 +137,14 @@ class MenuFlyout(DependencyObject):
         is_root: bool = False,
     ) -> tk.Toplevel:
         palette = ThemeManager.instance().palette
-        row_heights = [9 if isinstance(it, MenuFlyoutSeparator) else 32 for it in menu_items]
-        pw = 220
+        geom = GeometryResolver.resolve("menu_flyout")
+        item_tok = TypographyTokenResolver.resolve("menu_item")
+        sc_tok = TypographyTokenResolver.resolve("menu_shortcut")
+        renderer = CanvasRenderer()
+
+        row_h_std = int(geom.default_height)
+        row_heights = [9 if isinstance(it, MenuFlyoutSeparator) else row_h_std for it in menu_items]
+        pw = int(max(geom.min_width, 232))
         ph = sum(row_heights) + 10
 
         popup = tk.Toplevel(parent_widget)
@@ -150,28 +158,59 @@ class MenuFlyout(DependencyObject):
         def _row_y(target_idx: int) -> int:
             return 5 + sum(row_heights[:target_idx])
 
+        has_any_prefix = any(
+            isinstance(it, ToggleMenuFlyoutItem) or getattr(it, "icon", None) is not None
+            for it in menu_items
+        )
+        text_x = 36.0 if has_any_prefix else 14.0
+
         def _redraw(hover_idx: int = -1) -> None:
             canvas.delete("all")
             y = 5
             for idx, item in enumerate(menu_items):
                 rh = row_heights[idx]
                 if isinstance(item, MenuFlyoutSeparator):
-                    canvas.create_line(8, y + 4, pw - 10, y + 4, fill=palette.divider)
+                    canvas.create_line(10, y + 4, pw - 12, y + 4, fill=palette.divider)
                 else:
                     if idx == hover_idx and item.is_enabled:
-                        canvas.create_rectangle(4, y, pw - 6, y + rh - 2, fill=palette.subtle_fill_hover, outline="")
+                        renderer.draw_rounded_rect(
+                            canvas, 4.0, float(y), float(pw - 10), float(rh - 2),
+                            radius=4.0, fill=palette.subtle_fill_hover, outline="",
+                        )
                     fg = palette.text_primary if item.is_enabled else palette.text_disabled
-                    prefix = "✓ " if isinstance(item, ToggleMenuFlyoutItem) and item.is_checked else ""
-                    if not prefix and getattr(item, "icon", None):
-                        prefix = f"{item.icon} "
-                    text = f"{prefix}{getattr(item, 'text', '')}"
-                    canvas.create_text(14, y + rh / 2 - 1, text=text, fill=fg, anchor="w", font=make_tk_font("Segoe UI", 12, "normal"))
+                    if isinstance(item, ToggleMenuFlyoutItem) and item.is_checked:
+                        renderer.draw_checkmark(canvas, 20.0, y + rh / 2.0, 14.0, fg, width=1.8)
+                    elif getattr(item, "icon", None) is not None:
+                        renderer.draw_vector_icon(canvas, getattr(item, "icon"), 12.0, y + (rh - 15.0) / 2.0, 15.0, fg)
+
+                    canvas.create_text(
+                        text_x,
+                        y + rh / 2 - 0.5,
+                        text=getattr(item, "text", ""),
+                        fill=fg,
+                        anchor="w",
+                        font=make_tk_font(item_tok.font_family, item_tok.font_size, item_tok.font_weight),
+                    )
                     if isinstance(item, MenuFlyoutSubItem):
-                        canvas.create_text(pw - 14, y + rh / 2 - 1, text=">", fill=palette.text_secondary if item.is_enabled else palette.text_disabled, anchor="e", font=make_tk_font("Segoe UI", 12, "normal"))
+                        renderer.draw_chevron(
+                            canvas,
+                            cx=pw - 18.0,
+                            cy=y + rh / 2.0,
+                            size=9.0,
+                            color=palette.text_secondary if item.is_enabled else palette.text_disabled,
+                            direction="right",
+                        )
                     else:
                         shortcut = getattr(item, "shortcut_text", "")
                         if shortcut:
-                            canvas.create_text(pw - 14, y + rh / 2 - 1, text=shortcut, fill=palette.text_secondary, anchor="e", font=make_tk_font("Segoe UI", 11, "normal"))
+                            canvas.create_text(
+                                pw - 14,
+                                y + rh / 2 - 0.5,
+                                text=shortcut,
+                                fill=palette.text_secondary if item.is_enabled else palette.text_disabled,
+                                anchor="e",
+                                font=make_tk_font(sc_tok.font_family, sc_tok.font_size, sc_tok.font_weight),
+                            )
                 y += rh
 
         _redraw()

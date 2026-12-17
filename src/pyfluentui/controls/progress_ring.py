@@ -8,6 +8,7 @@ from pyfluentui.controls._helpers import resolve_parent_background
 from pyfluentui.core.control import Control
 from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.utilities.geometry import Size
 from pyfluentui.utilities.validation import coerce_bool, coerce_float
 
@@ -111,14 +112,15 @@ class ProgressRing(Control):
         if not self.is_active:
             return
 
+        geom = GeometryResolver.resolve("progress_ring")
         size = min(self.actual_width, self.actual_height)
         if size <= 4:
             return
-        pad = 3.0
+        stroke_w = max(2.5, min(4.5, geom.border_thickness.left * (size / geom.default_height)))
+        pad = stroke_w / 2.0 + 1.5
         cx = self.actual_width / 2.0
         cy = self.actual_height / 2.0
         r = size / 2.0 - pad
-        stroke_w = max(2.0, min(4.5, size * 0.1))
 
         # Background ring track
         canvas.create_oval(

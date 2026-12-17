@@ -12,7 +12,8 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import ValueChangedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Orientation, Size, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool, coerce_float, validate_non_negative
 
@@ -186,8 +187,10 @@ class Slider(Control):
         except Exception:
             pass
 
+        geom = GeometryResolver.resolve("slider")
         header_h = 22.0 if self.header else 0.0
         if self.header:
+            hdr_tok = TypographyTokenResolver.resolve("slider_header", self.font_family)
             renderer.draw_text_aligned(
                 canvas,
                 text=self.header,
@@ -196,7 +199,7 @@ class Slider(Control):
                 width=self.actual_width,
                 height=header_h - 2,
                 color=palette.text_primary if self.is_enabled else palette.text_disabled,
-                font=make_tk_font(self.font_family, max(12.0, self.font_size - 1), "normal"),
+                font=make_tk_font(hdr_tok.font_family, hdr_tok.font_size, hdr_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT,
                 v_align=VerticalAlignment.CENTER,
             )
@@ -212,17 +215,19 @@ class Slider(Control):
                 palette.accent_hover if state == VisualState.POINTER_OVER else palette.accent
             )
         )
-        outer_thumb_r = 9.0
+        outer_thumb_r = geom.indicator_size / 2.0
         inner_thumb_r = 6.0 if state == VisualState.POINTER_OVER else (4.0 if state == VisualState.PRESSED else 5.0)
+        track_h = geom.track_height
+        track_r = track_h / 2.0
 
         if self.orientation == Orientation.HORIZONTAL:
             cy = header_h + (self.actual_height - header_h) / 2.0
             x1 = pad
             x2 = max(x1 + 4.0, self.actual_width - pad)
             tx = x1 + (x2 - x1) * ratio
-            renderer.draw_rounded_rect(canvas, x1, cy - 2.0, x2 - x1, 4.0, radius=2.0, fill=track_bg, outline="")
+            renderer.draw_rounded_rect(canvas, x1, cy - track_r, x2 - x1, track_h, radius=track_r, fill=track_bg, outline="")
             if tx > x1:
-                renderer.draw_rounded_rect(canvas, x1, cy - 2.0, tx - x1, 4.0, radius=2.0, fill=active_color, outline="")
+                renderer.draw_rounded_rect(canvas, x1, cy - track_r, tx - x1, track_h, radius=track_r, fill=active_color, outline="")
             if self.tick_frequency > 0 and self.maximum > self.minimum and self.tick_placement != "none":
                 placement = self.tick_placement
                 t = self.minimum

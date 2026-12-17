@@ -386,7 +386,12 @@ class TkinterBackend(Backend):
             try:
                 if not widget.winfo_exists():
                     return
+                from pyfluentui.styling.geometry_tokens import GeometryResolver
+                from pyfluentui.styling.typography import TypographyTokenResolver
+
                 palette = ThemeManager.instance().palette
+                geom = GeometryResolver.resolve("tool_tip")
+                tok = TypographyTokenResolver.resolve("tool_tip")
                 tw = tk.Toplevel(widget)
                 tw.wm_overrideredirect(True)
                 x = widget.winfo_rootx() + 8
@@ -397,11 +402,12 @@ class TkinterBackend(Backend):
                     text=str(text),
                     bg=palette.flyout_background,
                     fg=palette.text_primary,
-                    relief="solid",
-                    bd=1,
-                    padx=8,
-                    pady=4,
-                    font=make_tk_font(None, 12.0, "normal"),
+                    highlightbackground=palette.flyout_border,
+                    highlightthickness=1,
+                    bd=0,
+                    padx=int(geom.padding.left),
+                    pady=int(geom.padding.top),
+                    font=make_tk_font(tok.font_family, tok.font_size, tok.font_weight),
                 )
                 lbl.pack()
                 self._tooltip_win = tw

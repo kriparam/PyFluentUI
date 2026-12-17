@@ -19,6 +19,7 @@ from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
 from pyfluentui.styling.brushes import resolve_brush_color
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.typography import make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Size, Thickness, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool
@@ -118,13 +119,14 @@ class RadioButton(Control):
             self.select()
 
     def measure_override(self, available_size: Size) -> Size:
+        geom = GeometryResolver.resolve("radio_button")
         text = "" if self.content is None else str(self.content)
         pad = self.padding
-        circle = 20.0
+        circle = geom.indicator_size
         if not text:
-            return Size(circle + pad.horizontal, max(28.0, circle + pad.vertical))
+            return Size(circle + pad.horizontal, max(geom.default_height, circle + pad.vertical))
         ts = measure_text_with_backend(self, text, self.font_family, self.font_size, self.font_weight)
-        return Size(circle + 8.0 + ts.width + pad.horizontal, max(28.0, ts.height + pad.vertical))
+        return Size(circle + geom.icon_spacing + ts.width + pad.horizontal + 2.0, max(geom.default_height, ts.height + pad.vertical))
 
     def render_control(self, backend: Any, host: Any) -> None:
         renderer = backend.renderer
@@ -139,10 +141,13 @@ class RadioButton(Control):
         except Exception:
             pass
 
+        geom = GeometryResolver.resolve("radio_button")
         state = self.current_visual_state
-        r = 9.0
+        r = geom.indicator_size / 2.0
         cx = 2.0 + r
         cy = self.actual_height / 2.0
+        usable_w = max(1.0, self.actual_width - 1.0)
+        usable_h = max(1.0, self.actual_height - 1.0)
 
         if not self.is_enabled:
             ring_fill = palette.accent_disabled if self.is_checked else palette.control_fill_disabled
@@ -164,16 +169,16 @@ class RadioButton(Control):
 
         if self.is_focused:
             renderer.draw_rounded_rect(
-                canvas, 0.5, 0.5, self.actual_width - 1.0, self.actual_height - 1.0,
+                canvas, 0.5, 0.5, usable_w - 1.0, usable_h - 1.0,
                 radius=4.0, fill="", outline=palette.focus_stroke, outline_width=1.5,
             )
 
         canvas.create_oval(
             cx - r, cy - r, cx + r, cy + r,
-            fill=ring_fill, outline=ring_outline, width=1.2, tags=("fluent",),
+            fill=ring_fill, outline=ring_outline, width=1.0 if self.is_checked else geom.border_thickness.left, tags=("fluent",),
         )
         if self.is_checked and dot_fill:
-            dr = 4.0 if state != VisualState.PRESSED else 3.5
+            dr = 4.0 if state == VisualState.PRESSED else (6.0 if state == VisualState.POINTER_OVER else 5.0)
             canvas.create_oval(
                 cx - dr, cy - dr, cx + dr, cy + dr,
                 fill=dot_fill, outline="", tags=("fluent",),
@@ -184,9 +189,9 @@ class RadioButton(Control):
             renderer.draw_text_aligned(
                 canvas,
                 text=text,
-                x=cx + r + 8.0,
+                x=cx + r + geom.icon_spacing,
                 y=0.0,
-                width=max(0.0, self.actual_width - (cx + r + 10.0)),
+                width=max(0.0, usable_w - (cx + r + geom.icon_spacing + 2.0)),
                 height=self.actual_height,
                 color=text_fg,
                 font=make_tk_font(self.font_family, self.font_size, self.font_weight),

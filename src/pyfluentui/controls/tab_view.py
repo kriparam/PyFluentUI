@@ -13,8 +13,9 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs, SelectionChangedEventArgs
 from pyfluentui.events.input_events import PointerEventArgs
-from pyfluentui.styling.typography import make_tk_font
-from pyfluentui.utilities.geometry import HorizontalAlignment, Rect, Size, VerticalAlignment
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
+from pyfluentui.utilities.geometry import CornerRadius, HorizontalAlignment, Rect, Size, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool, coerce_int
 
 
@@ -175,29 +176,37 @@ class TabView(Control):
         except Exception:
             pass
 
-        canvas.create_rectangle(0, 0, self.actual_width, self.TAB_STRIP_HEIGHT, fill=palette.layer, outline="", tags=("fluent",))
-        canvas.create_line(0, self.TAB_STRIP_HEIGHT, self.actual_width, self.TAB_STRIP_HEIGHT, fill=palette.divider, tags=("fluent",))
+        geom = GeometryResolver.resolve("tab_item")
+        tab_tok = TypographyTokenResolver.resolve("tab_header", self.font_family)
+        strip_h = geom.default_height
+        usable_w = max(1.0, self.actual_width - 1.0)
+        canvas.create_rectangle(0, 0, usable_w, strip_h, fill=palette.layer, outline="", tags=("fluent",))
+        canvas.create_line(0, strip_h, usable_w, strip_h, fill=palette.divider, tags=("fluent",))
 
         x = 6.0
-        tab_w = 152.0
+        tab_w = 160.0
         for idx, item in enumerate(self._tab_items):
             is_sel = idx == self.selected_index
-            rect = Rect(x, 4.0, tab_w, self.TAB_STRIP_HEIGHT - 4.0)
+            rect = Rect(x, 4.0, tab_w, strip_h - 4.0)
             fill = palette.layer_alt if is_sel else palette.layer
             border = palette.divider if is_sel else ""
-            renderer.draw_rounded_rect(canvas, rect.x, rect.y, rect.width, rect.height + 2.0, radius=4.0, fill=fill, outline=border, outline_width=1.0)
+            renderer.draw_rounded_rect(canvas, rect.x, rect.y, rect.width, rect.height + 2.0, radius=geom.corner_radius, fill=fill, outline=border, outline_width=1.0)
             if is_sel:
-                canvas.create_line(rect.x + 1, self.TAB_STRIP_HEIGHT, rect.right - 1, self.TAB_STRIP_HEIGHT, fill=palette.layer_alt, width=2, tags=("fluent",))
+                canvas.create_line(rect.x + 1, strip_h, rect.right - 1, strip_h, fill=palette.layer_alt, width=2, tags=("fluent",))
+                renderer.draw_rounded_rect(canvas, rect.x + 10.0, rect.y + 1.0, rect.width - 20.0, 2.0, radius=1.0, fill=palette.accent, outline="")
 
             renderer.draw_text_aligned(
-                canvas, item.header, rect.x + 10.0, rect.y, rect.width - 34.0, rect.height,
-                color=palette.text_primary, font=make_tk_font(self.font_family, 12, "semibold" if is_sel else "normal"),
+                canvas, item.header, rect.x + 12.0, rect.y, rect.width - 36.0, rect.height,
+                color=palette.text_primary if is_sel else palette.text_secondary,
+                font=make_tk_font(tab_tok.font_family, tab_tok.font_size, "semibold" if is_sel else tab_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
             )
             if item.is_closable:
-                close_rect = Rect(rect.right - 24.0, rect.y + 6.0, 20.0, 20.0)
+                close_rect = Rect(rect.right - 24.0, rect.y + (rect.height - 20.0) / 2.0, 20.0, 20.0)
                 self._hit_targets.append((close_rect, "close", idx))
                 renderer.draw_vector_icon(canvas, "cancel", close_rect.x + 4.5, close_rect.y + 4.5, 11.0, palette.text_secondary)
+            else:
+                _ = CornerRadius
             self._hit_targets.append((rect, "select", idx))
             x += tab_w + 2.0
 

@@ -9,7 +9,9 @@ from pyfluentui.core.dependency_property import DependencyObject
 from pyfluentui.core.framework_element import FrameworkElement
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.theme_manager import ThemeManager
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import Rect, Size
 
 
@@ -39,46 +41,61 @@ class Flyout(DependencyObject):
 
         if host is not None and hasattr(host.native, "winfo_rootx") and backend is not None:
             palette = ThemeManager.instance().palette
+            geom = GeometryResolver.resolve("flyout")
+            body_tok = TypographyTokenResolver.resolve("dialog_body")
             w_ref = host.native
-            px = w_ref.winfo_rootx()
-            py = w_ref.winfo_rooty() + int(target.actual_height) + 4
-            if self.placement == "top":
-                py = max(0, w_ref.winfo_rooty() - 120)
+            rx, ry = w_ref.winfo_rootx(), w_ref.winfo_rooty()
+            tw, th = int(target.actual_width), int(target.actual_height)
 
             popup = tk.Toplevel(w_ref)
             popup.wm_overrideredirect(True)
             popup.configure(bg=palette.flyout_border)
 
+            pad = int(geom.padding.left)
             if isinstance(self.content, FrameworkElement):
                 desired = self.content.measure(Size(320, 400))
-                pw = max(160, int(desired.width) + 16)
-                ph = max(48, int(desired.height) + 16)
-                popup.wm_geometry(f"{pw}x{ph}+{px}+{py}")
+                pw = max(int(geom.min_width), int(desired.width) + pad * 2)
+                ph = max(int(geom.default_height), int(desired.height) + pad * 2)
+            else:
+                text = "" if self.content is None else str(self.content)
+                pw = max(int(geom.min_width), min(320, len(text) * 8 + pad * 2))
+                ph = 56
+
+            place = (self.placement or "bottom").lower()
+            if place == "top":
+                px, py = rx, max(0, ry - ph - 4)
+            elif place == "left":
+                px, py = max(0, rx - pw - 4), ry
+            elif place == "right":
+                px, py = rx + tw + 4, ry
+            else:
+                px, py = rx, ry + th + 4
+            popup.wm_geometry(f"{pw}x{ph}+{px}+{py}")
+
+            if isinstance(self.content, FrameworkElement):
                 container = tk.Canvas(popup, bg=palette.flyout_background, highlightthickness=0, bd=0)
                 container.pack(fill="both", expand=True, padx=1, pady=1)
                 self.content._attach_tree(backend, getattr(target, "_window", None))
                 if self.content._host is not None and hasattr(self.content._host.native, "place"):
-                    # Reparent if needed via master override
                     self.content._detach_tree()
                     self.content._backend = backend
                     self.content._window = getattr(target, "_window", None)
                     self.content._host = backend.create_widget("canvas", self.content, master=container)
-                self.content.measure(Size(pw - 16, ph - 16))
-                self.content.arrange(Rect(8, 8, pw - 16, ph - 16))
+                self.content.measure(Size(pw - pad * 2, ph - pad * 2))
+                self.content.arrange(Rect(float(pad), float(pad), float(pw - pad * 2), float(ph - pad * 2)))
             else:
-                text = "" if self.content is None else str(self.content)
-                popup.wm_geometry(f"+{px}+{py}")
                 lbl = tk.Label(
                     popup,
                     text=text,
                     bg=palette.flyout_background,
                     fg=palette.text_primary,
-                    padx=12,
-                    pady=10,
+                    font=make_tk_font(body_tok.font_family, body_tok.font_size, body_tok.font_weight),
+                    padx=pad,
+                    pady=pad - 2,
                     wraplength=280,
                     justify="left",
                 )
-                lbl.pack(padx=1, pady=1)
+                lbl.pack(fill="both", expand=True, padx=1, pady=1)
 
             popup.bind("<FocusOut>", lambda _e: self.hide())
             popup.bind("<Escape>", lambda _e: self.hide())

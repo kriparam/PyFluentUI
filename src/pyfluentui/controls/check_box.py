@@ -18,6 +18,7 @@ from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
 from pyfluentui.styling.brushes import resolve_brush_color
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.typography import make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Size, Thickness, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool
@@ -113,13 +114,14 @@ class CheckBox(Control):
             self.toggle()
 
     def measure_override(self, available_size: Size) -> Size:
+        geom = GeometryResolver.resolve("check_box")
         text = "" if self.content is None else str(self.content)
         pad = self.padding
-        box_size = 20.0
+        box_size = geom.indicator_size
         if not text:
-            return Size(box_size + pad.horizontal, max(28.0, box_size + pad.vertical))
+            return Size(box_size + pad.horizontal, max(geom.default_height, box_size + pad.vertical))
         ts = measure_text_with_backend(self, text, self.font_family, self.font_size, self.font_weight)
-        return Size(box_size + 8.0 + ts.width + pad.horizontal, max(28.0, ts.height + pad.vertical))
+        return Size(box_size + geom.icon_spacing + ts.width + pad.horizontal + 2.0, max(geom.default_height, ts.height + pad.vertical))
 
     def render_control(self, backend: Any, host: Any) -> None:
         renderer = backend.renderer
@@ -134,11 +136,14 @@ class CheckBox(Control):
         except Exception:
             pass
 
+        geom = GeometryResolver.resolve("check_box")
         state = self.current_visual_state
-        box = 18.0
+        box = geom.indicator_size
         bx = 2.0
         by = max(2.0, (self.actual_height - box) / 2.0)
         active = self.is_checked is True or self.is_checked is None
+        usable_w = max(1.0, self.actual_width - 1.0)
+        usable_h = max(1.0, self.actual_height - 1.0)
 
         if not self.is_enabled:
             box_fill = palette.accent_disabled if active else palette.control_fill_disabled
@@ -168,19 +173,23 @@ class CheckBox(Control):
 
         if self.is_focused:
             renderer.draw_rounded_rect(
-                canvas, 0.5, 0.5, self.actual_width - 1.0, self.actual_height - 1.0,
+                canvas, 0.5, 0.5, usable_w - 1.0, usable_h - 1.0,
                 radius=4.0, fill="", outline=palette.focus_stroke, outline_width=1.5,
             )
 
         renderer.draw_rounded_rect(
-            canvas, bx, by, box, box, radius=4.0, fill=box_fill, outline=box_border, outline_width=1.0
+            canvas, bx, by, box, box,
+            radius=geom.corner_radius,
+            fill=box_fill,
+            outline=box_border,
+            outline_width=1.0 if active else geom.border_thickness.left,
         )
 
         if self.is_checked is True:
-            renderer.draw_checkmark(canvas, bx + box / 2.0, by + box / 2.0, box * 0.72, glyph_color, width=2.0)
+            renderer.draw_checkmark(canvas, bx + box / 2.0, by + box / 2.0, box * 0.68, glyph_color, width=2.0)
         elif self.is_checked is None:
             canvas.create_line(
-                bx + 4.5, by + box / 2.0, bx + box - 4.5, by + box / 2.0,
+                bx + 5.0, by + box / 2.0, bx + box - 5.0, by + box / 2.0,
                 fill=glyph_color, width=2.0, capstyle="round", tags=("fluent",),
             )
 
@@ -189,9 +198,9 @@ class CheckBox(Control):
             renderer.draw_text_aligned(
                 canvas,
                 text=text,
-                x=bx + box + 8.0,
+                x=bx + box + geom.icon_spacing,
                 y=0.0,
-                width=max(0.0, self.actual_width - (bx + box + 10.0)),
+                width=max(0.0, usable_w - (bx + box + geom.icon_spacing + 2.0)),
                 height=self.actual_height,
                 color=text_fg,
                 font=make_tk_font(self.font_family, self.font_size, self.font_weight),

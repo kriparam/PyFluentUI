@@ -10,7 +10,7 @@ from pyfluentui.core.control import Control
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs, SelectionChangedEventArgs
 from pyfluentui.events.input_events import PointerEventArgs
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Rect, Size, VerticalAlignment
 
 
@@ -144,12 +144,16 @@ class DataGrid(Control):
         except Exception:
             pass
 
+        usable_w = max(1.0, self.actual_width - 1.0)
+        usable_h = max(1.0, self.actual_height - 1.0)
+        hdr_tok = TypographyTokenResolver.resolve("data_grid_header", self.font_family)
+        cell_tok = TypographyTokenResolver.resolve("data_grid_cell", self.font_family)
         renderer.draw_rounded_rect(
-            canvas, 0.0, 0.0, self.actual_width, self.actual_height,
+            canvas, 0.0, 0.0, usable_w, usable_h,
             radius=4.0, fill=palette.layer_alt, outline=palette.border, outline_width=1.0,
         )
-        canvas.create_rectangle(1, 1, max(2, self.actual_width - 1), self.HEADER_HEIGHT, fill=palette.layer, outline="", tags=("fluent",))
-        canvas.create_line(0, self.HEADER_HEIGHT, self.actual_width, self.HEADER_HEIGHT, fill=palette.divider, tags=("fluent",))
+        canvas.create_rectangle(1, 1, max(2, usable_w - 1), self.HEADER_HEIGHT, fill=palette.layer, outline="", tags=("fluent",))
+        canvas.create_line(0, self.HEADER_HEIGHT, usable_w, self.HEADER_HEIGHT, fill=palette.divider, tags=("fluent",))
 
         x = 0.0
         for col in self.columns:
@@ -158,7 +162,7 @@ class DataGrid(Control):
             sort_ind = (" ▲" if self._sort_asc else " ▼") if col is self._sort_col else ""
             renderer.draw_text_aligned(
                 canvas, col.header + sort_ind, x + 10.0, 0.0, max(0.0, col.width - 16.0), self.HEADER_HEIGHT,
-                color=palette.text_primary, font=make_tk_font(self.font_family, 12, "semibold"),
+                color=palette.text_primary, font=make_tk_font(hdr_tok.font_family, hdr_tok.font_size, hdr_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
             )
             x += col.width
@@ -166,21 +170,21 @@ class DataGrid(Control):
 
         for r_idx, row in enumerate(self._items_source):
             ry = self.HEADER_HEIGHT + r_idx * self.ROW_HEIGHT
-            if ry > self.actual_height:
+            if ry > usable_h:
                 break
             is_sel = r_idx == self._selected_index
             if is_sel:
-                canvas.create_rectangle(2, ry + 1, max(3, self.actual_width - 2), ry + self.ROW_HEIGHT - 1, fill=palette.subtle_fill_hover, outline="", tags=("fluent",))
+                canvas.create_rectangle(2, ry + 1, max(3, usable_w - 2), ry + self.ROW_HEIGHT - 1, fill=palette.subtle_fill_hover, outline="", tags=("fluent",))
                 canvas.create_rectangle(2, ry + 6, 5, ry + self.ROW_HEIGHT - 6, fill=palette.accent, outline="", tags=("fluent",))
             elif r_idx % 2 == 1:
-                canvas.create_rectangle(2, ry, max(3, self.actual_width - 2), ry + self.ROW_HEIGHT, fill=palette.surface_secondary, outline="", tags=("fluent",))
+                canvas.create_rectangle(2, ry, max(3, usable_w - 2), ry + self.ROW_HEIGHT, fill=palette.surface_secondary, outline="", tags=("fluent",))
 
             cx = 0.0
             for col in self.columns:
                 val = str(self._cell_value(row, col.binding))
                 renderer.draw_text_aligned(
                     canvas, val, cx + 10.0, ry, max(0.0, col.width - 16.0), self.ROW_HEIGHT,
-                    color=palette.text_primary, font=make_tk_font(self.font_family, 12, "normal"),
+                    color=palette.text_primary, font=make_tk_font(cell_tok.font_family, cell_tok.font_size, cell_tok.font_weight),
                     h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
                 )
                 cx += col.width

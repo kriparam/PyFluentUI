@@ -6,13 +6,15 @@ import tkinter as tk
 from enum import Enum
 from typing import Any
 
+from pyfluentui.backend.canvas_renderer import CanvasRenderer
 from pyfluentui.core.dependency_property import DependencyObject
 from pyfluentui.core.framework_element import FrameworkElement
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import CancelEventArgs, EventArgs
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.theme_manager import ThemeManager
-from pyfluentui.styling.typography import make_tk_font
-from pyfluentui.utilities.geometry import Rect, Size
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
+from pyfluentui.utilities.geometry import HorizontalAlignment, Rect, Size, VerticalAlignment
 
 
 class ContentDialogResult(str, Enum):
@@ -90,13 +92,21 @@ class ContentDialog(DependencyObject):
             backend = getattr(owner_window, "_backend", None)
 
         if parent_native is not None and hasattr(parent_native, "winfo_exists"):
+            geom = GeometryResolver.resolve("content_dialog")
+            title_tok = TypographyTokenResolver.resolve("dialog_title")
+            body_tok = TypographyTokenResolver.resolve("dialog_body")
+            btn_tok = TypographyTokenResolver.resolve("button")
+            renderer = CanvasRenderer()
+
             dlg = tk.Toplevel(parent_native)
             dlg.title(self.title)
             dlg.transient(parent_native)
             dlg.configure(bg=palette.surface)
             dlg.resizable(False, False)
 
-            body = tk.Frame(dlg, bg=palette.surface, padx=24, pady=20)
+            pad_x = int(geom.padding.left)
+            pad_y = int(geom.padding.top)
+            body = tk.Frame(dlg, bg=palette.surface, padx=pad_x, pady=pad_y)
             body.pack(fill="both", expand=True)
 
             if self.title:
@@ -105,13 +115,13 @@ class ContentDialog(DependencyObject):
                     text=self.title,
                     bg=palette.surface,
                     fg=palette.text_primary,
-                    font=make_tk_font("Ubuntu", 16, "bold"),
+                    font=make_tk_font(title_tok.font_family, title_tok.font_size, title_tok.font_weight),
                     anchor="w",
                 ).pack(fill="x", pady=(0, 12))
 
             if isinstance(self.content, FrameworkElement) and backend is not None:
                 desired = self.content.measure(Size(420, 320))
-                cw = max(320, int(desired.width))
+                cw = max(int(geom.min_width), int(desired.width))
                 ch = max(48, int(desired.height))
                 host_canvas = tk.Canvas(body, width=cw, height=ch, bg=palette.surface, highlightthickness=0, bd=0)
                 host_canvas.pack(fill="both", expand=True, pady=(0, 16))
@@ -126,13 +136,14 @@ class ContentDialog(DependencyObject):
                     text="" if self.content is None else str(self.content),
                     bg=palette.surface,
                     fg=palette.text_secondary,
-                    font=make_tk_font("Ubuntu", 12, "normal"),
-                    wraplength=380,
+                    font=make_tk_font(body_tok.font_family, body_tok.font_size, body_tok.font_weight),
+                    wraplength=396,
                     justify="left",
                     anchor="w",
-                ).pack(fill="x", pady=(0, 20))
+                ).pack(fill="x", pady=(0, 16))
 
-            footer = tk.Frame(dlg, bg=palette.layer, padx=24, pady=14)
+            tk.Frame(dlg, bg=palette.divider, height=1).pack(fill="x")
+            footer = tk.Frame(dlg, bg=palette.layer, padx=pad_x, pady=16)
             footer.pack(fill="x")
 
             buttons: list[tuple[str, Any, bool]] = []
@@ -144,16 +155,38 @@ class ContentDialog(DependencyObject):
                 buttons.append((self.close_button_text, self.select_close, self.default_button == ContentDialogResult.NONE))
 
             for text, cmd, is_acc in reversed(buttons):
-                tk.Button(
-                    footer,
-                    text=text,
-                    command=cmd,
-                    bg=palette.accent if is_acc else palette.control_fill,
-                    fg=palette.text_on_accent if is_acc else palette.text_primary,
-                    bd=1,
-                    padx=16,
-                    pady=6,
-                ).pack(side="right", padx=(8, 0))
+                bw = max(96, len(text) * 8 + 28)
+                bh = 32
+                btn_c = tk.Canvas(footer, width=bw, height=bh, bg=palette.layer, highlightthickness=0, bd=0, cursor="hand2")
+                btn_c.pack(side="right", padx=(8, 0))
+                b_state = {"over": False, "down": False}
+
+                def _draw_btn(c: tk.Canvas = btn_c, lbl: str = text, fn_acc: bool = is_acc, st: dict[str, bool] = b_state, w: int = bw) -> None:
+                    if fn_acc:
+                        fill = palette.accent_pressed if st["down"] else (palette.accent_hover if st["over"] else palette.accent)
+                        border = fill
+                        fg = palette.text_on_accent
+                        elev = None
+                    else:
+                        fill = palette.control_fill_tertiary if st["down"] else (palette.control_fill_secondary if st["over"] else palette.control_fill)
+                        border = palette.control_border
+                        fg = palette.text_primary
+                        elev = None if st["down"] else palette.control_elevation_border
+                    renderer.draw_fluent_surface(
+                        c, width=float(w), height=float(bh), fill=fill, border_color=border,
+                        corner_radius=4.0, border_thickness=1.0, elevation_bottom_color=elev, bg_color=palette.layer,
+                    )
+                    renderer.draw_text_aligned(
+                        c, lbl, 8.0, 0.0, float(w - 16), float(bh),
+                        color=fg, font=make_tk_font(btn_tok.font_family, btn_tok.font_size, btn_tok.font_weight),
+                        h_align=HorizontalAlignment.CENTER, v_align=VerticalAlignment.CENTER,
+                    )
+
+                _draw_btn()
+                btn_c.bind("<Enter>", lambda _e, d=_draw_btn, st=b_state: (st.__setitem__("over", True), d()))
+                btn_c.bind("<Leave>", lambda _e, d=_draw_btn, st=b_state: (st.__setitem__("over", False), st.__setitem__("down", False), d()))
+                btn_c.bind("<ButtonPress-1>", lambda _e, d=_draw_btn, st=b_state: (st.__setitem__("down", True), d()))
+                btn_c.bind("<ButtonRelease-1>", lambda _e, fn=cmd, st=b_state: (st.__setitem__("down", False), fn()))
 
             dlg.protocol("WM_DELETE_WINDOW", self.select_close)
             self._dialog = dlg

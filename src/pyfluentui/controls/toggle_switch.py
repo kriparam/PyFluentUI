@@ -19,7 +19,8 @@ from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
 from pyfluentui.rendering import AnimationManager
 from pyfluentui.styling.brushes import resolve_brush_color
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Size, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool
 
@@ -126,6 +127,7 @@ class ToggleSwitch(Control):
             self.toggle()
 
     def measure_override(self, available_size: Size) -> Size:
+        geom = GeometryResolver.resolve("toggle_switch")
         header_h = 22.0 if self.header else 0.0
         label = str(self.on_content if self.is_on else self.off_content)
         max_lbl_w = max(
@@ -137,8 +139,8 @@ class ToggleSwitch(Control):
             if self.header
             else 0.0
         )
-        w = max(44.0 + (10.0 + max_lbl_w if label else 0.0), hdr_w)
-        return Size(w + 6.0, header_h + 28.0)
+        w = max(geom.indicator_size + (geom.icon_spacing + max_lbl_w if label else 0.0), hdr_w)
+        return Size(w + 6.0, header_h + geom.default_height)
 
     def render_control(self, backend: Any, host: Any) -> None:
         renderer = backend.renderer
@@ -153,23 +155,26 @@ class ToggleSwitch(Control):
         except Exception:
             pass
 
+        geom = GeometryResolver.resolve("toggle_switch")
         header_h = 22.0 if self.header else 0.0
+        usable_w = max(1.0, self.actual_width - 1.0)
         if self.header:
+            hdr_tok = TypographyTokenResolver.resolve("toggle_switch", self.font_family)
             renderer.draw_text_aligned(
                 canvas,
                 text=self.header,
                 x=0,
                 y=0,
-                width=self.actual_width,
+                width=usable_w,
                 height=header_h - 2,
                 color=palette.text_primary if self.is_enabled else palette.text_disabled,
-                font=make_tk_font(self.font_family, self.font_size, "normal"),
+                font=make_tk_font(hdr_tok.font_family, hdr_tok.font_size, hdr_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT,
                 v_align=VerticalAlignment.CENTER,
             )
 
-        pill_w = 40.0
-        pill_h = 20.0
+        pill_w = geom.indicator_size
+        pill_h = geom.track_height
         px = 2.0
         py = header_h + max(2.0, (self.actual_height - header_h - pill_h) / 2.0)
         state = self.current_visual_state
@@ -196,32 +201,31 @@ class ToggleSwitch(Control):
 
         if self.is_focused:
             renderer.draw_rounded_rect(
-                canvas, 0.5, header_h + 0.5, self.actual_width - 1.0, max(20.0, self.actual_height - header_h - 1.0),
+                canvas, 0.5, header_h + 0.5, usable_w - 1.0, max(20.0, self.actual_height - header_h - 2.0),
                 radius=4.0, fill="", outline=palette.focus_stroke, outline_width=1.5,
             )
 
-        renderer.draw_rounded_rect(
-            canvas, px, py, pill_w, pill_h, radius=pill_h / 2.0, fill=track_fill, outline=track_border, outline_width=1.0
+        renderer.draw_pill(
+            canvas, px, py, pill_w, pill_h, fill=track_fill, outline=track_border, outline_width=1.0
         )
 
-        knob_r = 6.5 if state == VisualState.POINTER_OVER else 6.0
-        min_cx = px + 4.0 + knob_r
-        max_cx = px + pill_w - 4.0 - knob_r
-        cx = min_cx + (max_cx - min_cx) * self._knob_pos
-        cy = py + pill_h / 2.0
-        canvas.create_oval(
-            cx - knob_r, cy - knob_r, cx + knob_r, cy + knob_r,
-            fill=knob_fill, outline="", tags=("fluent",),
-        )
+        # WinUI 3 thumb morphing: Normal 12x12, Hover 14x14, Pressed 17x12 pill
+        knob_h = 14.0 if state == VisualState.POINTER_OVER else 12.0
+        knob_w = 17.0 if state == VisualState.PRESSED else knob_h
+        min_x = px + 4.0
+        max_x = px + pill_w - 4.0 - knob_w
+        kx = min_x + (max_x - min_x) * self._knob_pos
+        ky = py + (pill_h - knob_h) / 2.0
+        renderer.draw_pill(canvas, kx, ky, knob_w, knob_h, fill=knob_fill, outline="")
 
         lbl = self.on_content if self.is_on else self.off_content
         if lbl is not None and str(lbl):
             renderer.draw_text_aligned(
                 canvas,
                 text=str(lbl),
-                x=px + pill_w + 10.0,
+                x=px + pill_w + geom.icon_spacing,
                 y=header_h,
-                width=max(0.0, self.actual_width - (px + pill_w + 12.0)),
+                width=max(0.0, usable_w - (px + pill_w + geom.icon_spacing + 2.0)),
                 height=max(0.0, self.actual_height - header_h),
                 color=text_fg,
                 font=make_tk_font(self.font_family, self.font_size, self.font_weight),

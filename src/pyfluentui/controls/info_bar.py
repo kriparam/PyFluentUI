@@ -12,7 +12,8 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs
 from pyfluentui.events.input_events import PointerEventArgs
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Size, Thickness, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool
 
@@ -88,10 +89,11 @@ class InfoBar(Control):
         is_open: bool = True,
         **kwargs: Any,
     ) -> None:
+        geom = GeometryResolver.resolve("info_bar")
         if "padding" not in kwargs:
-            kwargs["padding"] = Thickness(12.0, 10.0, 12.0, 10.0)
+            kwargs["padding"] = geom.padding
         if "corner_radius" not in kwargs:
-            kwargs["corner_radius"] = 4.0
+            kwargs["corner_radius"] = geom.corner_radius
         super().__init__(title=title, message=message, severity=severity, is_open=is_open, **kwargs)
 
     def _on_is_open_changed(self, is_open: bool) -> None:
@@ -135,13 +137,16 @@ class InfoBar(Control):
             InfoBarSeverity.WARNING: (palette.warning_background, palette.system_warning, "warning"),
             InfoBarSeverity.ERROR: (palette.error_background, palette.system_error, "cancel"),
         }
+        usable_w = max(1.0, self.actual_width - 1.0)
+        usable_h = max(1.0, self.actual_height - 1.0)
+        title_tok = TypographyTokenResolver.resolve("info_bar_title", self.font_family)
+        msg_tok = TypographyTokenResolver.resolve("info_bar_message", self.font_family)
         bg, badge_color, badge_icon = sev_map[self.severity]
         renderer.draw_rounded_rect(
-            canvas, 0.0, 0.0, self.actual_width, self.actual_height,
+            canvas, 0.0, 0.0, usable_w, usable_h,
             radius=self.corner_radius, fill=bg, outline=palette.border, outline_width=1.0,
         )
 
-        # Severity circular badge
         bx, by = 22.0, self.actual_height / 2.0
         canvas.create_oval(bx - 9, by - 9, bx + 9, by + 9, fill=badge_color, outline="", tags=("fluent",))
         if self.severity == InfoBarSeverity.INFORMATIONAL:
@@ -155,22 +160,22 @@ class InfoBar(Control):
         right_pad = 36.0 if self.is_closable else 12.0
         title_w = 0.0
         if self.title:
-            ts = measure_text_with_backend(self, self.title, self.font_family, self.font_size, "semibold")
+            ts = measure_text_with_backend(self, self.title, title_tok.font_family or self.font_family, title_tok.font_size, title_tok.font_weight)
             title_w = ts.width + 10.0
             renderer.draw_text_aligned(
                 canvas, self.title, text_x, 0.0, title_w, self.actual_height,
-                color=palette.text_primary, font=make_tk_font(self.font_family, self.font_size, "semibold"),
+                color=palette.text_primary, font=make_tk_font(title_tok.font_family, title_tok.font_size, title_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
             )
         if self.message:
             renderer.draw_text_aligned(
                 canvas, self.message, text_x + title_w, 0.0,
-                max(0.0, self.actual_width - text_x - title_w - right_pad), self.actual_height,
-                color=palette.text_primary, font=make_tk_font(self.font_family, self.font_size, "normal"),
+                max(0.0, usable_w - text_x - title_w - right_pad), self.actual_height,
+                color=palette.text_primary, font=make_tk_font(msg_tok.font_family, msg_tok.font_size, msg_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
             )
         if self.is_closable:
-            renderer.draw_vector_icon(canvas, "cancel", self.actual_width - 24.0, self.actual_height / 2.0 - 6.0, 12.0, palette.text_secondary)
+            renderer.draw_vector_icon(canvas, "cancel", usable_w - 23.0, self.actual_height / 2.0 - 6.0, 12.0, palette.text_secondary)
 
 
 for _attr_val in InfoBar.__dict__.values():

@@ -8,7 +8,8 @@ from pyfluentui.controls._helpers import resolve_parent_background
 from pyfluentui.core.control import Control
 from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Orientation, Size, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool, coerce_float
 
@@ -139,28 +140,32 @@ class ProgressBar(Control):
             fill_color = palette.accent
         track_color = palette.control_border
 
+        geom = GeometryResolver.resolve("progress_bar")
+        lbl_tok = TypographyTokenResolver.resolve("progress_label", self.font_family)
+        bar_h = geom.track_height
+        bar_r = bar_h / 2.0
+        usable_w = max(1.0, self.actual_width - 1.0)
         if self.orientation == Orientation.HORIZONTAL:
-            bar_h = 4.0
-            by = (self.actual_height - bar_h) / 2.0 if not self.show_progress_text else self.actual_height - 6.0
-            renderer.draw_rounded_rect(canvas, 0.0, by, self.actual_width, bar_h, radius=2.0, fill=track_color, outline="")
+            by = (self.actual_height - bar_h) / 2.0 if not self.show_progress_text else self.actual_height - 5.0
+            renderer.draw_rounded_rect(canvas, 0.0, by, usable_w, bar_h, radius=bar_r, fill=track_color, outline="")
             if self.is_indeterminate:
-                seg_w = max(24.0, self.actual_width * 0.35)
-                sx = (self._anim_phase * (self.actual_width + seg_w)) - seg_w
+                seg_w = max(24.0, usable_w * 0.35)
+                sx = (self._anim_phase * (usable_w + seg_w)) - seg_w
                 x1 = max(0.0, sx)
-                x2 = min(self.actual_width, sx + seg_w)
+                x2 = min(usable_w, sx + seg_w)
                 if x2 > x1:
-                    renderer.draw_rounded_rect(canvas, x1, by, x2 - x1, bar_h, radius=2.0, fill=fill_color, outline="")
+                    renderer.draw_rounded_rect(canvas, x1, by, x2 - x1, bar_h, radius=bar_r, fill=fill_color, outline="")
             else:
                 span = max(1e-9, self.maximum - self.minimum)
                 ratio = max(0.0, min(1.0, (self.value - self.minimum) / span))
-                fw = self.actual_width * ratio
+                fw = usable_w * ratio
                 if fw > 0:
-                    renderer.draw_rounded_rect(canvas, 0.0, by, fw, bar_h, radius=2.0, fill=fill_color, outline="")
+                    renderer.draw_rounded_rect(canvas, 0.0, by, fw, bar_h, radius=bar_r, fill=fill_color, outline="")
                 if self.show_progress_text:
                     pct = int(round(ratio * 100))
                     renderer.draw_text_aligned(
-                        canvas, f"{pct}%", 0.0, 0.0, self.actual_width, max(12.0, by - 2.0),
-                        color=palette.text_secondary, font=make_tk_font(self.font_family, 11.0, "normal"),
+                        canvas, f"{pct}%", 0.0, 0.0, usable_w, max(12.0, by - 2.0),
+                        color=palette.text_secondary, font=make_tk_font(lbl_tok.font_family, lbl_tok.font_size, lbl_tok.font_weight),
                         h_align=HorizontalAlignment.RIGHT, v_align=VerticalAlignment.CENTER,
                     )
         else:

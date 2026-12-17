@@ -15,7 +15,8 @@ from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
 from pyfluentui.icons.icon_source import Symbol
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import HorizontalAlignment, Rect, Size, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool, validate_positive
 
@@ -486,10 +487,13 @@ class NavigationView(ContentControl):
                     )
 
             # Footer reserve
+            nav_geom = GeometryResolver.resolve("navigation_item")
+            grp_tok = TypographyTokenResolver.resolve("navigation_group_header", self.font_family)
+            row_h = nav_geom.default_height
             footer_items = list(self.footer_menu_items)
             if self.is_settings_visible:
                 footer_items.append(self._settings_item)
-            footer_h = len(footer_items) * 38.0 + 16.0
+            footer_h = len(footer_items) * (row_h + 2.0) + 16.0
             menu_top = 90.0 if (self._pane_search_box is not None and pane_open) else (80.0 if (self.is_back_button_visible and not pane_open) else 48.0)
             menu_bottom = h - footer_h
 
@@ -505,12 +509,11 @@ class NavigationView(ContentControl):
                         if menu_top <= y + 12.0 <= menu_bottom:
                             renderer.draw_text_aligned(
                                 canvas, entry.content, 16.0, y + 4.0, max(0.0, pw - 24.0), 22.0,
-                                color=palette.text_secondary, font=make_tk_font(self.font_family, 11, "semibold"),
+                                color=palette.text_secondary, font=make_tk_font(grp_tok.font_family, grp_tok.font_size, grp_tok.font_weight),
                                 h_align=HorizontalAlignment.LEFT, v_align=VerticalAlignment.CENTER,
                             )
                         y += 28.0
                     continue
-                row_h = 34.0
                 if y + row_h >= menu_top and y <= menu_bottom:
                     rect = Rect(6.0, y, max(32.0, pw - 12.0), row_h)
                     self._item_hit_rects.append((rect, entry, depth))
@@ -522,8 +525,8 @@ class NavigationView(ContentControl):
             canvas.create_line(10.0, menu_bottom, max(12.0, pw - 10.0), menu_bottom, fill=palette.divider, tags=("fluent",))
             fy = h - 8.0
             for item in reversed(footer_items):
-                fy -= 34.0
-                rect = Rect(6.0, fy, max(32.0, pw - 12.0), 34.0)
+                fy -= row_h
+                rect = Rect(6.0, fy, max(32.0, pw - 12.0), row_h)
                 self._item_hit_rects.append((rect, item, 0))
                 self._draw_pane_item(canvas, renderer, palette, rect, item, 0, pane_open)
                 fy -= 4.0
@@ -557,36 +560,41 @@ class NavigationView(ContentControl):
         depth: int,
         pane_open: bool,
     ) -> None:
+        nav_geom = GeometryResolver.resolve("navigation_item")
+        item_tok = TypographyTokenResolver.resolve("navigation_item", self.font_family)
         is_sel = item is self.selected_item
         is_hover = item is self._hover_target
         if is_sel or is_hover:
             fill = palette.subtle_fill_hover if is_sel else palette.subtle_fill_pressed
-            renderer.draw_rounded_rect(canvas, rect.x, rect.y, rect.width, rect.height, radius=4.0, fill=fill, outline="")
+            renderer.draw_rounded_rect(canvas, rect.x, rect.y, rect.width, rect.height, radius=nav_geom.corner_radius, fill=fill, outline="")
         if is_sel:
+            bar_h = min(16.0, rect.height - 12.0)
+            bar_y = rect.y + (rect.height - bar_h) / 2.0
             renderer.draw_rounded_rect(
-                canvas, rect.x + 2.0, rect.y + 8.0, 3.0, rect.height - 16.0, radius=1.5, fill=palette.accent, outline=""
+                canvas, rect.x + 2.0, bar_y, 3.0, bar_h, radius=1.5, fill=palette.accent, outline=""
             )
 
         indent = depth * 16.0 if pane_open else 0.0
         fg = palette.text_primary if item.is_enabled else palette.text_disabled
         if item.icon is not None:
             ix = rect.x + (10.0 if not pane_open else 12.0 + indent)
-            iy = rect.y + (rect.height - 16.0) / 2.0
-            renderer.draw_vector_icon(canvas, item.icon, ix, iy, 16.0, palette.accent if is_sel else fg)
+            iy = rect.y + (rect.height - nav_geom.icon_size) / 2.0
+            renderer.draw_vector_icon(canvas, item.icon, ix, iy, nav_geom.icon_size, palette.accent if is_sel else fg)
 
         if pane_open:
-            tx = rect.x + indent + (36.0 if item.icon is not None else 14.0)
+            tx = rect.x + indent + ((12.0 + nav_geom.icon_size + nav_geom.icon_spacing) if item.icon is not None else 14.0)
             chev_reserve = 22.0 if item.children else 8.0
             max_tw = max(0.0, rect.right - tx - chev_reserve)
+            weight = "semibold" if is_sel else item_tok.font_weight
             renderer.draw_text_aligned(
                 canvas,
-                self._fit_text(item.content, max_tw, 13, "semibold" if is_sel else "normal"),
+                self._fit_text(item.content, max_tw, item_tok.font_size, weight),
                 tx,
                 rect.y,
                 max_tw,
                 rect.height,
                 color=fg,
-                font=make_tk_font(self.font_family, 13, "semibold" if is_sel else "normal"),
+                font=make_tk_font(item_tok.font_family, item_tok.font_size, weight),
                 h_align=HorizontalAlignment.LEFT,
                 v_align=VerticalAlignment.CENTER,
             )
