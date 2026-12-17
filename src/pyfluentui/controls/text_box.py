@@ -375,9 +375,10 @@ class TextBox(Control):
             tags=("fluent",),
         )
 
-        # Position inner native input widget
+        # Position inner native input widget (hide when empty & unfocused so Canvas placeholder is never occluded)
         show_clear = self.clear_button_enabled and bool(self.text) and self.is_enabled and not self.is_read_only
         right_reserve = self._right_reserve(show_clear)
+        show_native_entry = bool(self.text) or self.is_focused
         if self._entry_handle is not None:
             w = self._entry_handle.native
             fg = resolve_brush_color(self.foreground, palette.text_primary if self.is_enabled else palette.text_disabled)
@@ -395,14 +396,20 @@ class TextBox(Control):
                     w.configure(state="disabled" if (not self.is_enabled or self.is_read_only) else "normal")
             except Exception:
                 pass
-            ix = int(self.padding.left)
-            iy = int(box_y + 4)
-            iw = max(10, int(self.actual_width - self.padding.left - right_reserve))
-            ih = max(14, int(box_h - 8))
-            try:
-                w.place(x=ix, y=iy, width=iw, height=ih)
-            except Exception:
-                pass
+            if show_native_entry:
+                ix = int(self.padding.left)
+                iy = int(box_y + 4)
+                iw = max(10, int(self.actual_width - self.padding.left - right_reserve))
+                ih = max(14, int(box_h - 8))
+                try:
+                    w.place(x=ix, y=iy, width=iw, height=ih)
+                except Exception:
+                    pass
+            else:
+                try:
+                    w.place_forget()
+                except Exception:
+                    pass
 
         # Placeholder when empty
         if not self.text and self.placeholder_text:
@@ -450,11 +457,18 @@ class TextBox(Control):
         return 26.0 if show_clear else 8.0
 
     def _focus_native_entry(self) -> None:
-        if self._entry_handle is not None:
+        if self._entry_handle is not None and self.is_enabled:
+            self._set_focus_state(True, reason="pointer")
+            self.render()
             try:
                 self._entry_handle.native.focus_set()
             except Exception:
                 pass
+
+    def _handle_pointer_press(self, args: Any = None) -> None:
+        super()._handle_pointer_press(args)
+        if self.is_enabled:
+            self._focus_native_entry()
 
 
 for _attr_val in TextBox.__dict__.values():

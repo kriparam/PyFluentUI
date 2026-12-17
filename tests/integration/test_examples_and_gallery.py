@@ -1,4 +1,4 @@
-"""Integration tests verifying Controls Gallery pages and all example applications."""
+"""Integration tests verifying redesigned Controls Gallery and all example applications."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from pyfluentui import Application, ThemeMode
+from pyfluentui.controls import NavigationViewItem
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -29,24 +30,24 @@ def test_controls_gallery_all_pages_render() -> None:
     app = Application(theme_mode=ThemeMode.LIGHT)
     win = gallery.create_gallery_window(app)
     nav = win.content
+    nav_items = [m for m in nav.menu_items if isinstance(m, NavigationViewItem)]
 
     def _cycle_pages_and_close() -> None:
-        # Select every menu item in the NavigationView so every gallery page builds, measures, arranges, and renders
-        for item in nav.menu_items:
+        for item in nav_items:
             nav.selected_item = item
         app.set_theme(ThemeMode.DARK)
         app.dispatcher.invoke_after(80, app.shutdown)
 
     win.activated += lambda: app.dispatcher.invoke_after(50, _cycle_pages_and_close)
     assert app.run(win) == 0
-    assert len(nav.menu_items) == 11
+    assert len(nav_items) == 17
 
 
 @pytest.mark.skipif(
     os.name != "nt" and not os.environ.get("DISPLAY"),
     reason="No GUI display available",
 )
-def test_controls_gallery_interactive_click_focus_and_scroll() -> None:
+def test_controls_gallery_interactive_click_search_property_explorer_and_scroll() -> None:
     gallery = _load_example_module("examples/controls_gallery/main.py", "controls_gallery_interactive")
     app = Application(theme_mode=ThemeMode.LIGHT)
     win = gallery.create_gallery_window(app)
@@ -56,15 +57,15 @@ def test_controls_gallery_interactive_click_focus_and_scroll() -> None:
     root.update()
 
     nav = win.content
-    # Click 'Buttons' in NavigationView
-    nav._host.native.event_generate("<Enter>", x=80, y=100)
-    nav._host.native.event_generate("<ButtonPress-1>", x=80, y=100)
-    nav._host.native.event_generate("<ButtonRelease-1>", x=80, y=100)
+    # Navigate to Buttons page
+    buttons_item = [m for m in nav.menu_items if getattr(m, "tag", "") == "buttons"][0]
+    nav.selected_item = buttons_item
     root.update()
     assert nav.selected_item.content == "Buttons"
 
-    # Click primary button and 'Toggle Accent' button without focus loop or callback errors
-    btn = nav.content.content.children[0].children[1]
+    # First ControlExample card has preview Button + PropertyExplorer
+    ex1 = nav.content.content.children[1]
+    btn = ex1.children[1].children[0].children[0]
     clicks: list[int] = []
     btn.click += lambda: clicks.append(1)
     btn._host.native.event_generate("<Enter>", x=20, y=16)
@@ -73,17 +74,29 @@ def test_controls_gallery_interactive_click_focus_and_scroll() -> None:
     root.update()
     assert clicks == [1]
 
-    tog_accent = nav.content.content.children[0].children[3].children[2]
-    tog_accent._host.native.event_generate("<Enter>", x=10, y=10)
-    tog_accent._host.native.event_generate("<ButtonPress-1>", x=10, y=10)
-    tog_accent._host.native.event_generate("<ButtonRelease-1>", x=10, y=10)
+    # Toggle 'Accent' checkbox in PropertyExplorer and verify live button updates
+    explorer = ex1.children[1].children[1]
+    accent_chk = [c for c in explorer.children if getattr(c, "content", "") == "Accent"][0]
+    accent_chk.toggle()
     root.update()
-    assert btn.accent is False
+    assert btn.accent is True
 
     # Mouse wheel on child widget scrolls ancestor ScrollViewer
     btn._host.native.event_generate("<Button-5>", x=10, y=10)
     root.update()
     assert nav.content.vertical_offset > 0.0
+
+    # Test sidebar Search filtering
+    nav.pane_search_box.text = "datagrid"
+    root.update()
+    assert nav.header == "Search"
+    nav.pane_search_box.text = ""
+    root.update()
+
+    # Test responsive pane auto-collapse on narrow width
+    root.geometry("680x600")
+    root.update()
+    assert nav.is_pane_open is False
 
     app.shutdown()
 

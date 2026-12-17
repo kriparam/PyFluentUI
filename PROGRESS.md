@@ -43,4 +43,11 @@
 ## Phase 9 — Quality, Documentation & Distribution
 - **Status**: `VERIFIED`
 - Created user guides, API reference (`scripts/generate_api_docs.py`), test runner (`scripts/run_tests.py`), and package builder (`scripts/build_package.py`).
-- Verified `pip install -e .`, wheel build (`dist/pyfluentui-0.1.0-py3-none-any.whl`), and full test suite (42/42 passing).
+- Verified `pip install -e .`, wheel build (`dist/pyfluentui-0.1.0-py3-none-any.whl`), and full test suite.
+
+## Milestone 2 — WinUI 3 Gallery Visual Redesign & Cross-Platform Evolution
+- **Status**: `VERIFIED` (on Linux X11; Windows/macOS host execution pending)
+- Completed repository & screenshot audit (`VISUAL_REDESIGN_PLAN.md`, `CROSS_PLATFORM_ARCHITECTURE_AUDIT.md`, `RENDERING_ENGINE_AUDIT.md`, `GALLERY_REFERENCE_ANALYSIS.md`).
+- Implemented `platforms/` abstraction (`common`, `windows`, `linux`, `macos`), `rendering/` engine (`DrawingContext`, `Renderer`, `AnimationManager`, `ImageRenderer`), geometric 24x24 vector icon catalog (`49` icons), `SpacingScale`, `SurfaceMaterial`, `HIGH_CONTRAST_PALETTE`, pixel-exact DIP font resolution, and `Button` variants (`default`, `accent`, `subtle`, `outline`, leading `icon`).
+- Redesigned `examples/controls_gallery/` with grouped searchable `NavigationView`, Hero Home Page, `ControlExample` split cards, live `PropertyExplorer`, syntax-highlighted `CodeViewer` with Copy, responsive compact collapse, and Light/Dark/HighContrast theme switching.
+- Verified with **48/48** passing unit, integration, and visual regression tests (`docs/screenshots/*.png`).

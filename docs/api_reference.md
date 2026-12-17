@@ -174,14 +174,20 @@ Base class for MenuFlyout entries.
 Horizontal divider inside a MenuFlyout.
 
 ### `NavigationView`
-WinUI 3-inspired NavigationView with collapsible pane, icons, header, and content.
-- **Properties**: `compact_pane_length`, `header`, `is_pane_open`, `is_settings_visible`, `open_pane_length`, `pane_display_mode`, `pane_title`, `selected_item`
+WinUI 3-inspired NavigationView with collapsible pane, vector icons, search slot, nested items, and header.
+- **Properties**: `compact_mode_threshold_width`, `compact_pane_length`, `header`, `is_pane_open`, `is_settings_visible`, `open_pane_length`, `pane_display_mode`, `pane_title`, `selected_item`
 
 ### `NavigationViewItem`
-Item entry inside NavigationView menu_items or footer_menu_items.
+Item entry inside NavigationView supporting icons, nesting, and selection.
+
+### `NavigationViewItemHeader`
+Visual section header inside NavigationView menu_items.
 
 ### `NavigationViewItemInvokedEventArgs`
 Arguments emitted when a NavigationViewItem is clicked.
+
+### `NavigationViewItemSeparator`
+Visual divider line inside NavigationView menu_items.
 
 ### `NavigationViewPaneDisplayMode`
 Layout modes for NavigationView pane.
@@ -349,7 +355,7 @@ Sizing unit for RowDefinition and ColumnDefinition.
 
 ### `Panel`
 Base container managing an ordered collection of child FrameworkElements.
-- **Properties**: `background`, `border_brush`, `border_thickness`, `corner_radius`, `padding`
+- **Properties**: `background`, `border_brush`, `border_thickness`, `corner_radius`, `elevation`, `padding`
 
 ### `RelativePanel`
 Positions child elements relative to the panel or named/referenced sibling elements.

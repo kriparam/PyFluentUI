@@ -2,60 +2,43 @@
 
 **PyFluentUI** is a reusable, extensible Python desktop UI framework inspired by **Microsoft WinUI 3** and **Fluent Design**, built on Python 3.12+ and Tkinter.
 
-> **Note:** PyFluentUI is *inspired by* WinUI 3 and reproduces its developer experience, component hierarchy, dependency property system, layout engine, data binding, MVVM support, and Fluent Design aesthetic on Tkinter. It is not Microsoft WinUI 3 or a wrapper over the Windows App SDK. See [TECHNICAL_LIMITATIONS.md](TECHNICAL_LIMITATIONS.md) for details.
+> **Disclosure:** PyFluentUI is *inspired by* Microsoft WinUI 3 and reproduces its developer experience, component hierarchy, dependency property system, two-pass layout engine, data binding, MVVM support, and Fluent Design aesthetic on Tkinter. It is not Microsoft WinUI 3 or a wrapper over the Windows App SDK. See [TECHNICAL_LIMITATIONS.md](TECHNICAL_LIMITATIONS.md) and [docs/PLATFORM_CAPABILITIES.md](docs/PLATFORM_CAPABILITIES.md).
 
-## Features
+## Supported Platforms
 
-- **Unified Component Model**: `DependencyObject` → `FrameworkElement` → `UIElement` → `Control` / `Panel`
-- **Dependency Property System**: Typed defaults, validation, coercion, change callbacks, property inheritance, attached properties (`Grid.Row`, `Canvas.Left`, `DockPanel.Dock`)
-- **Two-Pass Layout Engine**: `StackPanel`, `Grid` (Auto/Pixel/Star `*`/Spans), `Canvas`, `WrapPanel`, `DockPanel`, `RelativePanel`, `ScrollViewer`, `Viewbox`
-- **Fluent Styling & Themes**: Light, Dark, and System themes, semantic color tokens, typography ramp, visual states (`Normal`, `PointerOver`, `Pressed`, `Disabled`, `Focused`)
-- **45+ Controls**: Basic and advanced WinUI 3-inspired controls (`NavigationView`, `TabView`, `CommandBar`, `ContentDialog`, `InfoBar`, `ListView`, `TreeView`, `DataGrid`, `CalendarView`, `ColorPicker`, etc.)
-- **Events & Commands**: `+=`/`-=` subscriptions, `on_<event>` constructor args, routed bubbling, `RelayCommand`
-- **Data Binding & MVVM**: `OneWay`, `TwoWay`, `OneTime`, `OneWayToSource`, `ObservableObject`, `ObservableCollection`, `DataContext`, `ViewModel`
-- **Declarative XML UI**: Safe XAML-like parser with resource and binding expressions
+| OS | Status | Notes |
+|---|---|---|
+| **Linux (X11 / Tk 8.6)** | **Tested & Verified** | Verified interactively & via 48 automated tests on Ubuntu X11 (`DISPLAY=:1`). |
+| **Windows 10 / 11** | Adapter implemented; not yet run on a Windows host | Includes optional `ctypes` DPI, DWM dark titlebar/Mica, and `winreg` theme detection in `platforms/windows/`. |
+| **macOS** | Adapter implemented; not yet run on a macOS host | Includes `AppleInterfaceStyle` dark-mode detection and `SF Pro`/`Helvetica Neue` font resolution in `platforms/macos/`. |
 
-## Quick Start
+## Key Capabilities
+
+- **WinUI 3 Gallery-Inspired Controls Gallery**: Searchable grouped `NavigationView`, Hero Home Page, 17 category/control pages, live interactive `PropertyExplorer`, Python syntax-highlighted `CodeViewer` with clipboard copy, responsive narrow-window collapse, and live theme switching.
+- **Custom Rendering Engine (`rendering/` & `CanvasRenderer`)**: Retained `RenderNode` / `DrawingContext`, render signature caching, soft elevation shadows, 12-step rounded rectangles, pixel-exact DIP font sizing, and 49 geometric 24x24 vector icons (`icons/`).
+- **Fluent Design System (`styling/`)**: Light, Dark, HighContrast, and System themes; semantic color tokens; `SpacingScale` (4px..48px); `TypographyRamp`; `SurfaceMaterial` (`Solid`, `Subtle`, `Elevated`, `Acrylic`, `Mica`, `Card`, `Dialog`).
+- **Cross-Platform Abstraction (`platforms/`)**: Capability-based adapters cleanly separated from framework core.
+- **45+ Controls, 8 Layout Panels, Binding, MVVM, Navigation & Safe XAML**.
+
+## Installation
 
 ```bash
 pip install -e .
 ```
 
-```python
-from pyfluentui import Application, Window
-from pyfluentui.controls import Button, TextBlock, TextBox
-from pyfluentui.layout import StackPanel
+Optional extras:
+```bash
+pip install -e ".[imaging,dev]"
+```
 
+## Running the Controls Gallery
 
-class MainWindow(Window):
-    def __init__(self) -> None:
-        super().__init__(title="PyFluentUI Application", width=1000, height=700)
-
-        self.panel = StackPanel(orientation="vertical", spacing=12, padding=24)
-        self.title_text = TextBlock(
-            text="Welcome to PyFluentUI",
-            font_size=28,
-            font_weight="semibold",
-        )
-        self.name_input = TextBox(placeholder_text="Enter your name")
-        self.submit_button = Button(content="Submit", on_click=self.submit)
-
-        self.panel.add_child(self.title_text)
-        self.panel.add_child(self.name_input)
-        self.panel.add_child(self.submit_button)
-        self.content = self.panel
-
-    def submit(self) -> None:
-        print(self.name_input.text)
-
-
-if __name__ == "__main__":
-    app = Application()
-    app.run(MainWindow())
+```bash
+python3 examples/controls_gallery/main.py
 ```
 
 ## Running Tests
 
 ```bash
-pytest
+python3 -m pytest
 ```

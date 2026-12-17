@@ -18,5 +18,8 @@ Status values: `NOT_STARTED`, `IN_PROGRESS`, `IMPLEMENTED`, `TESTED`, `VERIFIED`
 | Navigation (`NavigationFrame`, `Page`, `NavigationService`) | `VERIFIED` | Phase 6 complete |
 | Icon System (`IconSource`, `IconRegistry`) | `VERIFIED` | Phase 5 complete |
 | Declarative XML / XAML-like Parser | `VERIFIED` | Phase 7 complete |
-| Controls Gallery & Examples | `VERIFIED` | Phase 8 complete (Controls Gallery + 6 additional examples) |
-| Documentation & Packaging | `VERIFIED` | Phase 9 complete (`pip install -e .`, wheel build, docs) |
+| Controls Gallery & Examples | `VERIFIED` | Redesigned WinUI 3 Gallery + 6 additional examples |
+| Documentation & Packaging | `VERIFIED` | Architecture, design system, cross-platform, visual regression docs + wheel |
+| Cross-Platform Abstraction (`platforms/`) | `VERIFIED` | Linux X11 runtime verified; Windows/macOS unit-tested via mocks |
+| Custom Rendering Engine (`rendering/`) | `VERIFIED` | `DrawingContext`, `Renderer` cache, `AnimationManager`, vector icons |
+| Visual Regression Suite | `VERIFIED` | 6 reference screenshots captured & verified on Linux X11 |

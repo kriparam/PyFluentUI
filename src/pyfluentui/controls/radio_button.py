@@ -152,7 +152,7 @@ class RadioButton(Control):
             fill=ring_fill, outline=ring_outline, width=1.2, tags=("fluent",),
         )
         if self.is_checked and dot_fill:
-            dr = 4.5 if state != VisualState.PRESSED else 4.0
+            dr = 4.0 if state != VisualState.PRESSED else 3.5
             canvas.create_oval(
                 cx - dr, cy - dr, cx + dr, cy + dr,
                 fill=dot_fill, outline="", tags=("fluent",),

@@ -22,3 +22,11 @@
 ## ADR-005: MockBackend for Headless Deterministic Testing
 - **Context**: Core property, layout, binding, MVVM, and event tests should run fast in any CI environment, supplemented by real `TkinterBackend` GUI/visual tests.
 - **Decision**: Separate `Backend` interface into `TkinterBackend` and `MockBackend`.
+
+## ADR-006: Pixel-Sized Tk Fonts & Geometric 24x24 Vector Icons
+- **Context**: Hardcoded font names missing from `tkfont.families()` caused X11 Tk to fall back to jagged bitmap `fixed` fonts, and Unicode symbol glyphs rendered as tofu boxes.
+- **Decision**: Resolve fonts via `PlatformFontProvider.get_ui_font_family(available_families)` with negative pixel sizes (`-px`) matching WinUI DIPs, and draw all 49 UI icons as normalized 24x24 geometric vector primitives in `CanvasRenderer`.
+
+## ADR-007: Capability-Driven `platforms/` Package
+- **Context**: Direct `ctypes`/`winreg` imports in shared modules leak OS assumptions.
+- **Decision**: Isolate OS logic into `platforms/{common,windows,linux,macos}` and expose `PlatformCapabilities` via `get_platform()`.
