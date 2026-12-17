@@ -11,21 +11,30 @@ from pyfluentui.controls._helpers import (
     sync_command_can_execute,
     update_command_subscription,
 )
-from pyfluentui.core.control import Control, VisualState
+from pyfluentui.core.control import Control
 from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
-from pyfluentui.styling.brushes import resolve_brush_color
+from pyfluentui.rendering.control_renderers import CheckBoxRenderer
 from pyfluentui.styling.geometry_tokens import GeometryResolver
-from pyfluentui.styling.typography import make_tk_font
-from pyfluentui.utilities.geometry import HorizontalAlignment, Size, Thickness, VerticalAlignment
+from pyfluentui.utilities.geometry import Size, Thickness
 from pyfluentui.utilities.validation import coerce_bool
 
 
+def _coerce_three_state(value: Any) -> bool | None:
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip().lower() in {"none", "indeterminate", "null"}:
+        return None
+    return coerce_bool(value)
+
+
 class CheckBox(Control):
-    """Fluent CheckBox control with checked, unchecked, and indeterminate states."""
+    """WinUI 3 CheckBox control with checked, unchecked, and indeterminate states."""
+
+    _RENDERER = CheckBoxRenderer()
 
     content_property = DependencyProperty.register(
         "content", Any, object, PropertyMetadata(default_value="", affects_measure=True, affects_render=True)
@@ -36,6 +45,7 @@ class CheckBox(Control):
         object,
         PropertyMetadata(
             default_value=False,
+            coerce_value_callback=lambda _o, v: _coerce_three_state(v),
             property_changed_callback=lambda o, a: o._on_checked_changed(a.new_value),
             affects_render=True,
         ),
@@ -72,7 +82,7 @@ class CheckBox(Control):
 
     def __init__(self, content: Any = "", is_checked: bool | None = False, **kwargs: Any) -> None:
         if "padding" not in kwargs:
-            kwargs["padding"] = Thickness(0.0, 4.0, 4.0, 4.0)
+            kwargs["padding"] = Thickness(3.0, 4.0, 4.0, 4.0)
         if "cursor" not in kwargs:
             kwargs["cursor"] = "hand"
         super().__init__(content=content, is_checked=is_checked, **kwargs)
@@ -109,7 +119,7 @@ class CheckBox(Control):
 
     def _handle_key_down(self, args: KeyEventArgs) -> None:
         super()._handle_key_down(args)
-        if not args.handled and self.is_enabled and args.key in {"space", "Return"}:
+        if not args.handled and self.is_enabled and args.key in {"space", "Return", "KP_Enter"}:
             args.handled = True
             self.toggle()
 
@@ -119,94 +129,16 @@ class CheckBox(Control):
         pad = self.padding
         box_size = geom.indicator_size
         if not text:
-            return Size(box_size + pad.horizontal, max(geom.default_height, box_size + pad.vertical))
+            return Size(max(geom.min_width, box_size + pad.horizontal), max(geom.default_height, box_size + pad.vertical))
         ts = measure_text_with_backend(self, text, self.font_family, self.font_size, self.font_weight)
-        return Size(box_size + geom.icon_spacing + ts.width + pad.horizontal + 2.0, max(geom.default_height, ts.height + pad.vertical))
-
-    def render_control(self, backend: Any, host: Any) -> None:
-        renderer = backend.renderer
-        if renderer is None:
-            return
-        canvas = host.native
-        palette = self.theme_palette
-        parent_bg = resolve_parent_background(self)
-        renderer.clear(canvas)
-        try:
-            canvas.configure(bg=parent_bg)
-        except Exception:
-            pass
-
-        geom = GeometryResolver.resolve("check_box")
-        state = self.current_visual_state
-        box = geom.indicator_size
-        bx = 2.0
-        by = max(2.0, (self.actual_height - box) / 2.0)
-        active = self.is_checked is True or self.is_checked is None
-        usable_w = max(1.0, self.actual_width - 1.0)
-        usable_h = max(1.0, self.actual_height - 1.0)
-
-        if not self.is_enabled:
-            box_fill = palette.accent_disabled if active else palette.control_fill_disabled
-            box_border = palette.border
-            glyph_color = palette.text_on_accent
-            text_fg = palette.text_disabled
-        elif active:
-            if state == VisualState.PRESSED:
-                box_fill = palette.accent_pressed
-            elif state == VisualState.POINTER_OVER:
-                box_fill = palette.accent_hover
-            else:
-                box_fill = palette.accent
-            box_border = box_fill
-            glyph_color = palette.text_on_accent
-            text_fg = resolve_brush_color(self.foreground, palette.text_primary)
-        else:
-            if state == VisualState.PRESSED:
-                box_fill = palette.control_fill_tertiary
-            elif state == VisualState.POINTER_OVER:
-                box_fill = palette.control_fill_secondary
-            else:
-                box_fill = palette.control_fill
-            box_border = palette.input_bottom_border
-            glyph_color = palette.text_on_accent
-            text_fg = resolve_brush_color(self.foreground, palette.text_primary)
-
-        if self.is_focused:
-            renderer.draw_rounded_rect(
-                canvas, 0.5, 0.5, usable_w - 1.0, usable_h - 1.0,
-                radius=4.0, fill="", outline=palette.focus_stroke, outline_width=1.5,
-            )
-
-        renderer.draw_rounded_rect(
-            canvas, bx, by, box, box,
-            radius=geom.corner_radius,
-            fill=box_fill,
-            outline=box_border,
-            outline_width=1.0 if active else geom.border_thickness.left,
+        return Size(
+            box_size + geom.icon_spacing + ts.width + pad.horizontal + 2.0,
+            max(geom.default_height, max(box_size, ts.height) + pad.vertical),
         )
 
-        if self.is_checked is True:
-            renderer.draw_checkmark(canvas, bx + box / 2.0, by + box / 2.0, box * 0.68, glyph_color, width=2.0)
-        elif self.is_checked is None:
-            canvas.create_line(
-                bx + 5.0, by + box / 2.0, bx + box - 5.0, by + box / 2.0,
-                fill=glyph_color, width=2.0, capstyle="round", tags=("fluent",),
-            )
-
-        text = "" if self.content is None else str(self.content)
-        if text:
-            renderer.draw_text_aligned(
-                canvas,
-                text=text,
-                x=bx + box + geom.icon_spacing,
-                y=0.0,
-                width=max(0.0, usable_w - (bx + box + geom.icon_spacing + 2.0)),
-                height=self.actual_height,
-                color=text_fg,
-                font=make_tk_font(self.font_family, self.font_size, self.font_weight),
-                h_align=HorizontalAlignment.LEFT,
-                v_align=VerticalAlignment.CENTER,
-            )
+    def render_control(self, backend: Any, host: Any) -> None:
+        parent_bg = resolve_parent_background(self)
+        self._RENDERER.render(self, backend, host, parent_bg)
 
 
 for _attr_val in CheckBox.__dict__.values():

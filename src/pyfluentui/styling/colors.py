@@ -113,6 +113,33 @@ class ColorPalette:
     code_comment: str = "#6c757d"
     code_number: str = "#1750eb"
     code_builtin: str = "#795e26"
+
+    # Dedicated CheckBox / RadioButton / ProgressRing Fluent 2 tokens
+    indicator_background: str = "#f6f6f6"
+    indicator_background_hover: str = "#ededed"
+    indicator_background_pressed: str = "#e3e3e3"
+    indicator_background_disabled: str = "transparent"
+    indicator_border: str = "#8a8a8a"
+    indicator_border_hover: str = "#757575"
+    indicator_border_pressed: str = "#9a9a9a"
+    indicator_border_disabled: str = "#c5c5c5"
+    indicator_selected_background: str = "#005fb8"
+    indicator_selected_background_hover: str = "#196ebf"
+    indicator_selected_background_pressed: str = "#004d96"
+    indicator_selected_background_disabled: str = "#c5c5c5"
+    indicator_selected_border: str = "#005fb8"
+    indicator_selected_border_hover: str = "#196ebf"
+    indicator_selected_border_pressed: str = "#004d96"
+    indicator_selected_border_disabled: str = "#c5c5c5"
+    checkmark_color: str = "#ffffff"
+    checkmark_color_disabled: str = "#ffffff"
+    radio_inner_dot_color: str = "#ffffff"
+    radio_inner_dot_color_disabled: str = "#ffffff"
+    radio_inner_dot_pressed_preview: str = "#5f5f5f"
+    focus_stroke_inner: str = "#ffffff"
+    progress_ring_stroke: str = "#005fb8"
+    progress_ring_stroke_disabled: str = "#c5c5c5"
+    progress_ring_track: str = "#e6e6e6"
     extra: dict[str, str] = field(default_factory=dict)
 
     # Aliases matching Section 4.5 naming
@@ -175,6 +202,15 @@ class ColorPalette:
             "CardBorder": self.card_border,
             "FlyoutBackground": self.flyout_background,
             "FlyoutBorder": self.flyout_border,
+            "IndicatorBackground": self.indicator_background,
+            "IndicatorBorder": self.indicator_border,
+            "IndicatorSelectedBackground": self.indicator_selected_background,
+            "IndicatorSelectedBorder": self.indicator_selected_border,
+            "CheckMarkColor": self.checkmark_color,
+            "RadioInnerDotColor": self.radio_inner_dot_color,
+            "FocusStrokeInner": self.focus_stroke_inner,
+            "ProgressRingStroke": self.progress_ring_stroke,
+            "ProgressRingTrack": self.progress_ring_track,
         }
         mapping.update(self.extra)
         return mapping
@@ -236,6 +272,31 @@ LIGHT_PALETTE = ColorPalette(
     code_comment="#6e7781",
     code_number="#0550ae",
     code_builtin="#953800",
+    indicator_background="#f5f5f5",
+    indicator_background_hover="#ededed",
+    indicator_background_pressed="#e3e3e3",
+    indicator_background_disabled="#f5f5f5",
+    indicator_border="#8a8a8a",
+    indicator_border_hover="#737373",
+    indicator_border_pressed="#9a9a9a",
+    indicator_border_disabled="#c6c6c6",
+    indicator_selected_background="#005fb8",
+    indicator_selected_background_hover="#196ebf",
+    indicator_selected_background_pressed="#004d96",
+    indicator_selected_background_disabled="#c5c5c5",
+    indicator_selected_border="#005fb8",
+    indicator_selected_border_hover="#196ebf",
+    indicator_selected_border_pressed="#004d96",
+    indicator_selected_border_disabled="#c5c5c5",
+    checkmark_color="#ffffff",
+    checkmark_color_disabled="#ffffff",
+    radio_inner_dot_color="#ffffff",
+    radio_inner_dot_color_disabled="#ffffff",
+    radio_inner_dot_pressed_preview="#5f5f5f",
+    focus_stroke_inner="#ffffff",
+    progress_ring_stroke="#005fb8",
+    progress_ring_stroke_disabled="#c5c5c5",
+    progress_ring_track="#e4e4e4",
 )
 
 DARK_PALETTE = ColorPalette(
@@ -294,6 +355,31 @@ DARK_PALETTE = ColorPalette(
     code_comment="#6a9955",
     code_number="#b5cea8",
     code_builtin="#dcdcaa",
+    indicator_background="#272727",
+    indicator_background_hover="#333333",
+    indicator_background_pressed="#222222",
+    indicator_background_disabled="#252525",
+    indicator_border="#9a9a9a",
+    indicator_border_hover="#b0b0b0",
+    indicator_border_pressed="#757575",
+    indicator_border_disabled="#555555",
+    indicator_selected_background="#60cdff",
+    indicator_selected_background_hover="#57c0f0",
+    indicator_selected_background_pressed="#47aadc",
+    indicator_selected_background_disabled="#434343",
+    indicator_selected_border="#60cdff",
+    indicator_selected_border_hover="#57c0f0",
+    indicator_selected_border_pressed="#47aadc",
+    indicator_selected_border_disabled="#434343",
+    checkmark_color="#000000",
+    checkmark_color_disabled="#7d7d7d",
+    radio_inner_dot_color="#000000",
+    radio_inner_dot_color_disabled="#7d7d7d",
+    radio_inner_dot_pressed_preview="#a8a8a8",
+    focus_stroke_inner="#141414",
+    progress_ring_stroke="#60cdff",
+    progress_ring_stroke_disabled="#555555",
+    progress_ring_track="#343434",
 )
 
 HIGH_CONTRAST_PALETTE = ColorPalette(
@@ -352,4 +438,29 @@ HIGH_CONTRAST_PALETTE = ColorPalette(
     code_comment="#3ff23f",
     code_number="#ff99ff",
     code_builtin="#ffffff",
+    indicator_background="#000000",
+    indicator_background_hover="#1a1a1a",
+    indicator_background_pressed="#333333",
+    indicator_background_disabled="#000000",
+    indicator_border="#ffffff",
+    indicator_border_hover="#1aebff",
+    indicator_border_pressed="#ffffff",
+    indicator_border_disabled="#3ff23f",
+    indicator_selected_background="#1aebff",
+    indicator_selected_background_hover="#6ff3ff",
+    indicator_selected_background_pressed="#ffffff",
+    indicator_selected_background_disabled="#3ff23f",
+    indicator_selected_border="#1aebff",
+    indicator_selected_border_hover="#6ff3ff",
+    indicator_selected_border_pressed="#ffffff",
+    indicator_selected_border_disabled="#3ff23f",
+    checkmark_color="#000000",
+    checkmark_color_disabled="#000000",
+    radio_inner_dot_color="#000000",
+    radio_inner_dot_color_disabled="#000000",
+    radio_inner_dot_pressed_preview="#ffff00",
+    focus_stroke_inner="#000000",
+    progress_ring_stroke="#1aebff",
+    progress_ring_stroke_disabled="#3ff23f",
+    progress_ring_track="#333333",
 )

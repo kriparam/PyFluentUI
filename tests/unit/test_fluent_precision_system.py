@@ -79,7 +79,7 @@ def test_per_control_geometry_distinctness_and_templates() -> None:
     g_tab = GeometryResolver.resolve("tab_item")
 
     assert g_btn.default_height == 32.0 and g_btn.corner_radius.top_left == 4.0
-    assert g_chk.indicator_size == 20.0 and g_chk.border_thickness.left == 1.5
+    assert g_chk.indicator_size == 20.0 and g_chk.border_thickness.left == 1.0
     assert g_rad.corner_radius.top_left == 10.0 and g_rad.indicator_size == 20.0
     assert g_sw.indicator_size == 40.0 and g_sw.track_height == 20.0
     assert g_pb.track_height == 3.0 and g_pb.corner_radius.top_left == 1.5

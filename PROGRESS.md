@@ -68,3 +68,11 @@
 - Implemented `REJECTED_BITMAP_FONTS`, `FontDiagnostics` & `FontResolutionDiagnostic` structured logging, `detect_tk_font_backend()`, `resolve_font_weight()` (`Regular`/`Medium`/`SemiBold`/`Bold`), configurable `FontFallbackProvider.configure_platform_candidates()`, runtime `'fixed'` interception & shared runtime cache in `TkinterBackend._get_font()` / `get_resolved_font_info()`, and live font reporting in `ControlInspectorPanel` & the **Typography & Spacing** page.
 - Fixed `Grid.measure_override` two-pass row-height recalculation after star-column wrapping.
 - Set up `.venv` (`/usr/bin/python3 -m venv .venv`, already ignored in `.gitignore`) and verified **69/69** passing tests in `.venv` plus **11/11** font/precision compatibility tests under Conda.
+
+## Milestone 5 — WinUI 3 CheckBox, RadioButton & ProgressRing Fidelity
+- **Status**: `VERIFIED` (Light & Dark themes, `.venv` + Conda)
+- Added dedicated CheckBox, RadioButton, and ProgressRing semantic tokens (`indicator_background*`, `indicator_border*`, `indicator_selected_*`, `checkmark_color*`, `radio_inner_dot*`, `focus_stroke_inner`, `progress_ring_stroke*`, `progress_ring_track`) in `styling/colors.py` and refined 1px border & spacing tokens in `styling/geometry_tokens.py`.
+- Fixed `FrameworkElement.__init__` so `CheckBox(is_checked=None, is_three_state=True)` preserves the indeterminate state at construction time.
+- Implemented `CheckBoxRenderer`, `RadioButtonRenderer`, and `ProgressRingRenderer` in `rendering/control_renderers.py` (with cached 4x supersampled anti-aliased indicators + zero-dependency Canvas vector fallback, dual-stroke focus ring, continuous monotonic 2000ms WinUI 3 indeterminate ProgressRing comet animation, Canvas item reuse via `canvas.coords`, visibility/disabled pause, and full `<Destroy>`/unload cleanup).
+- Added group arrow-key navigation & reactive group-change coordination in `RadioButton`, expanded Gallery demonstrations in `examples/controls_gallery/pages.py`, and inspected before/after screenshots (`docs/screenshots/before_controls_matrix_*.png`, `after_controls_matrix_*.png`, `gallery_selection_*.png`, `gallery_range_light.png`).
+- Verified with **76/76** passing tests in `.venv` (including `tests/controls/test_checkbox_radiobutton_progressring.py`).

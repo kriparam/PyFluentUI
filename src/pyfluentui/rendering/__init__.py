@@ -250,14 +250,28 @@ class AnimationManager:
         self._active.clear()
 
 
+from pyfluentui.rendering.control_renderers import (  # noqa: E402
+    CheckBoxRenderer,
+    ProgressRingRenderer,
+    RadioButtonRenderer,
+    clear_indicator_cache,
+    draw_fluent_focus_ring,
+)
+
+
 __all__ = [
     "AnimationManager",
+    "CheckBoxRenderer",
     "DrawingContext",
     "ImageRenderer",
+    "ProgressRingRenderer",
+    "RadioButtonRenderer",
     "RenderNode",
     "RenderTarget",
     "Renderer",
     "ResourceResolver",
     "TextRenderer",
     "ThemeResolver",
+    "clear_indicator_cache",
+    "draw_fluent_focus_ring",
 ]

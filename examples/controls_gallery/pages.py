@@ -461,25 +461,66 @@ def build_selection_page(on_home: Callable[[], None], is_favorite: bool = False,
     hdr = make_page_header("Basic Input", "Selection Controls", "CheckBox, RadioButton, ToggleSwitch, ComboBox, RatingControl, and SelectorBar.", "pyfluentui.controls.CheckBox", on_home, is_favorite, on_toggle_favorite)
 
     chk = CheckBox(content="Accept License Agreement", is_three_state=True, horizontal_alignment=HorizontalAlignment.LEFT)
+    chk_status = TextBlock(text="State: False", font_size=12, foreground=ThemeManager.instance().palette.text_secondary, horizontal_alignment=HorizontalAlignment.LEFT)
+    chk.checked += lambda: setattr(chk_status, "text", "State: True (Checked)")
+    chk.unchecked += lambda: setattr(chk_status, "text", "State: False (Unchecked)")
+    chk.indeterminate += lambda: setattr(chk_status, "text", "State: None (Indeterminate)")
+    chk_variants = WrapPanel(
+        item_spacing=16,
+        line_spacing=8,
+        children=[
+            CheckBox(content="Unchecked", is_checked=False),
+            CheckBox(content="Checked", is_checked=True),
+            CheckBox(content="Indeterminate", is_checked=None, is_three_state=True),
+            CheckBox(content="Longer descriptive label option", is_checked=True),
+        ],
+    )
     ex1 = ControlExample(
-        "Three-State CheckBox",
-        chk,
-        'chk = CheckBox(content="Accept", is_three_state=True)',
+        "Three-State CheckBox & Variants",
+        StackPanel(spacing=10, children=[chk, chk_status, chk_variants]),
+        'CheckBox(content="Unchecked", is_checked=False)\nCheckBox(content="Checked", is_checked=True)\nCheckBox(content="Indeterminate", is_checked=None, is_three_state=True)',
         property_specs=[
             PropertySpec("content", "Content", "text"),
             PropertySpec("is_three_state", "IsThreeState", "bool"),
             PropertySpec("is_enabled", "IsEnabled", "bool"),
+            PropertySpec("font_size", "FontSize", "number", min_val=10, max_val=24, step=1),
         ],
         target=chk,
     )
 
+    rb_out = TextBlock(text="Theme: Fluent Light | Density: Comfortable", font_size=12, foreground=ThemeManager.instance().palette.text_secondary, horizontal_alignment=HorizontalAlignment.LEFT)
     r1 = RadioButton(content="Fluent Light", group_name="rg_demo", is_checked=True, horizontal_alignment=HorizontalAlignment.LEFT)
     r2 = RadioButton(content="Fluent Dark", group_name="rg_demo", horizontal_alignment=HorizontalAlignment.LEFT)
     r3 = RadioButton(content="Follow System", group_name="rg_demo", horizontal_alignment=HorizontalAlignment.LEFT)
+    d1 = RadioButton(content="Compact", group_name="rg_density", horizontal_alignment=HorizontalAlignment.LEFT)
+    d2 = RadioButton(content="Comfortable", group_name="rg_density", is_checked=True, horizontal_alignment=HorizontalAlignment.LEFT)
+    d3 = RadioButton(content="Touch (Disabled)", group_name="rg_density", is_enabled=False, horizontal_alignment=HorizontalAlignment.LEFT)
+
+    def _sync_rb_status() -> None:
+        t = next((r.content for r in (r1, r2, r3) if r.is_checked), "None")
+        d = next((r.content for r in (d1, d2, d3) if r.is_checked), "None")
+        rb_out.text = f"Theme: {t} | Density: {d}"
+
+    for r in (r1, r2, r3, d1, d2, d3):
+        r.checked += lambda _s=None, _e=None: _sync_rb_status()
+
     ex2 = ControlExample(
-        "RadioButton Group",
-        StackPanel(spacing=6, children=[r1, r2, r3]),
-        'RadioButton(content="Fluent Light", group_name="theme", is_checked=True)\nRadioButton(content="Fluent Dark", group_name="theme")',
+        "RadioButton Independent Groups",
+        StackPanel(
+            spacing=10,
+            children=[
+                WrapPanel(
+                    item_spacing=28,
+                    line_spacing=12,
+                    children=[
+                        StackPanel(spacing=6, children=[TextBlock(text="Group A (Theme)", font_size=12, font_weight="semibold"), r1, r2, r3]),
+                        StackPanel(spacing=6, children=[TextBlock(text="Group B (Density)", font_size=12, font_weight="semibold"), d1, d2, d3]),
+                    ],
+                ),
+                rb_out,
+            ],
+        ),
+        'RadioButton(content="Fluent Light", group_name="theme", is_checked=True)\nRadioButton(content="Comfortable", group_name="density", is_checked=True)',
     )
 
     sw = ToggleSwitch(header="Wi-Fi Adapter", on_content="Connected", off_content="Disconnected", is_on=True, horizontal_alignment=HorizontalAlignment.LEFT)
@@ -510,15 +551,18 @@ def build_selection_page(on_home: Callable[[], None], is_favorite: bool = False,
         'ComboBox(items_source=channels, display_member_path="name", selected_index=0)\nRatingControl(value=4, max_rating=5)\nSelectorBar(items=[SelectorBarItem("All")])',
     )
     sel_states = ControlExample(
-        "Selection Visual States (CheckBox & ToggleSwitch)",
+        "Selection Visual States (CheckBox, RadioButton & ToggleSwitch)",
         StackPanel(
             spacing=12,
             children=[
-                make_visual_states_strip(lambda _st: CheckBox(content="Option", is_checked=True)),
+                make_visual_states_strip(lambda _st: CheckBox(content="Checked", is_checked=True)),
+                make_visual_states_strip(lambda _st: CheckBox(content="Unchecked", is_checked=False)),
+                make_visual_states_strip(lambda st: RadioButton(content="Selected", group_name=f"rb_sel_{st.value}", is_checked=True)),
+                make_visual_states_strip(lambda st: RadioButton(content="Unselected", group_name=f"rb_unsel_{st.value}", is_checked=False)),
                 make_visual_states_strip(lambda _st: ToggleSwitch(on_content="On", off_content="Off", is_on=True)),
             ],
         ),
-        "# CheckBox 20x20 box & ToggleSwitch 40x20 track + 12/14/17px thumb states",
+        "# Normal, PointerOver, Pressed, Focused, and Disabled states across CheckBox, RadioButton, and ToggleSwitch",
     )
     return _page_shell([hdr, ex1, ex2, ex3, ex4, sel_states])
 
@@ -546,11 +590,26 @@ def build_range_page(on_home: Callable[[], None], is_favorite: bool = False, on_
     )
 
     pb_ind = ProgressBar(value=72, is_indeterminate=True, width=280, horizontal_alignment=HorizontalAlignment.LEFT)
-    pr_ind = ProgressRing(is_active=True, is_indeterminate=True, width=36, height=36, horizontal_alignment=HorizontalAlignment.LEFT)
+    pr_24 = ProgressRing(is_active=True, is_indeterminate=True, width=24, height=24, vertical_alignment=VerticalAlignment.CENTER)
+    pr_32 = ProgressRing(is_active=True, is_indeterminate=True, width=32, height=32, vertical_alignment=VerticalAlignment.CENTER)
+    pr_48 = ProgressRing(is_active=True, is_indeterminate=True, width=48, height=48, vertical_alignment=VerticalAlignment.CENTER)
+    pr_dis = ProgressRing(is_active=True, is_indeterminate=True, is_enabled=False, width=32, height=32, vertical_alignment=VerticalAlignment.CENTER)
+    pr_toggle = ToggleSwitch(on_content="Active", off_content="Inactive", is_on=True, horizontal_alignment=HorizontalAlignment.LEFT)
+
+    def _toggle_rings() -> None:
+        for ring in (pr_24, pr_32, pr_48, pr_dis):
+            ring.is_active = pr_toggle.is_on
+
+    pr_toggle.toggled += lambda _s=None, _e=None: _toggle_rings()
+    rings_row = WrapPanel(
+        item_spacing=18,
+        line_spacing=10,
+        children=[pr_24, pr_32, pr_48, pr_dis, pr_toggle],
+    )
     ex2 = ControlExample(
-        "Indeterminate, Error & Paused Progress States",
-        StackPanel(spacing=12, children=[pb_ind, pr_ind]),
-        'ProgressBar(is_indeterminate=True, show_error=False, show_paused=False)\nProgressRing(is_active=True, is_indeterminate=True)',
+        "Indeterminate ProgressBar & Animated ProgressRing Sizes",
+        StackPanel(spacing=12, children=[pb_ind, rings_row]),
+        'ProgressBar(is_indeterminate=True)\nProgressRing(is_active=True, is_indeterminate=True, width=32, height=32)\nProgressRing(is_active=True, is_indeterminate=True, width=48, height=48)',
         property_specs=[
             PropertySpec("is_indeterminate", "IsIndeterminate", "bool"),
             PropertySpec("show_error", "ShowError", "bool"),

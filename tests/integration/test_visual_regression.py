@@ -76,6 +76,7 @@ def test_visual_regression_gallery_light_dark_and_responsive() -> None:
     for tag, fname in [
         ("text", "gallery_text_light.png"),
         ("selection", "gallery_selection_light.png"),
+        ("range", "gallery_range_light.png"),
         ("collections", "gallery_collections_light.png"),
         ("layout", "gallery_layout_light.png"),
         ("navigation", "gallery_navigation_light.png"),

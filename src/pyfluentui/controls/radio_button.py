@@ -12,29 +12,36 @@ from pyfluentui.controls._helpers import (
     sync_command_can_execute,
     update_command_subscription,
 )
-from pyfluentui.core.control import Control, VisualState
+from pyfluentui.core.control import Control
 from pyfluentui.core.dependency_property import DependencyProperty
+from pyfluentui.core.framework_element import FrameworkElement
 from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
-from pyfluentui.styling.brushes import resolve_brush_color
+from pyfluentui.rendering.control_renderers import RadioButtonRenderer
 from pyfluentui.styling.geometry_tokens import GeometryResolver
-from pyfluentui.styling.typography import make_tk_font
-from pyfluentui.utilities.geometry import HorizontalAlignment, Size, Thickness, VerticalAlignment
+from pyfluentui.utilities.geometry import Size, Thickness
 from pyfluentui.utilities.validation import coerce_bool
 
 
 class RadioButton(Control):
-    """Fluent RadioButton with automatic mutual exclusion by GroupName or parent container."""
+    """WinUI 3 RadioButton with dedicated circular indicator and group exclusivity."""
 
+    _RENDERER = RadioButtonRenderer()
     _all_instances: ClassVar[WeakSet[RadioButton]] = WeakSet()
 
     content_property = DependencyProperty.register(
         "content", Any, object, PropertyMetadata(default_value="", affects_measure=True, affects_render=True)
     )
     group_name_property = DependencyProperty.register(
-        "group_name", str, object, PropertyMetadata(default_value="")
+        "group_name",
+        str,
+        object,
+        PropertyMetadata(
+            default_value="",
+            property_changed_callback=lambda o, _a: o._on_group_changed(),
+        ),
     )
     is_checked_property = DependencyProperty.register(
         "is_checked",
@@ -68,6 +75,7 @@ class RadioButton(Control):
 
     checked: Event[RoutedEventArgs] = Event()
     unchecked: Event[RoutedEventArgs] = Event()
+    click: Event[RoutedEventArgs] = Event()
 
     def __init__(
         self,
@@ -77,11 +85,33 @@ class RadioButton(Control):
         **kwargs: Any,
     ) -> None:
         if "padding" not in kwargs:
-            kwargs["padding"] = Thickness(0.0, 4.0, 4.0, 4.0)
+            kwargs["padding"] = Thickness(3.0, 4.0, 4.0, 4.0)
         if "cursor" not in kwargs:
             kwargs["cursor"] = "hand"
         RadioButton._all_instances.add(self)
         super().__init__(content=content, group_name=group_name, is_checked=is_checked, **kwargs)
+
+    def set_parent(self, parent: FrameworkElement | None) -> None:
+        super().set_parent(parent)
+        if self.is_checked and parent is not None:
+            self._uncheck_siblings()
+
+    def _on_group_changed(self) -> None:
+        if self.is_checked:
+            self._uncheck_siblings()
+
+    def _same_group(self, other: RadioButton) -> bool:
+        if self.group_name:
+            return other.group_name == self.group_name
+        return (
+            other.parent is not None
+            and other.parent is self.parent
+            and not other.group_name
+        )
+
+    def _group_peers(self) -> list[RadioButton]:
+        peers = [rb for rb in list(RadioButton._all_instances) if rb is self or self._same_group(rb)]
+        return peers
 
     def _on_checked_changed(self, new_val: bool) -> None:
         args = RoutedEventArgs(source=self, original_source=self)
@@ -95,14 +125,13 @@ class RadioButton(Control):
         for rb in list(RadioButton._all_instances):
             if rb is self or not rb.is_checked:
                 continue
-            if self.group_name:
-                if rb.group_name == self.group_name:
-                    rb.is_checked = False
-            elif rb.parent is not None and rb.parent is self.parent and not rb.group_name:
+            if self._same_group(rb):
                 rb.is_checked = False
 
     def select(self) -> None:
-        if self.is_enabled and not self.is_checked:
+        if not self.is_enabled:
+            return
+        if not self.is_checked:
             self.is_checked = True
             execute_bound_command(self)
 
@@ -110,13 +139,33 @@ class RadioButton(Control):
         was_pressed = self._is_pressed
         super()._handle_pointer_release(args)
         if was_pressed and self._is_pointer_over and self.is_enabled:
+            self.click(RoutedEventArgs(source=self, original_source=self))
             self.select()
+
+    def _move_group_selection(self, step: int) -> bool:
+        enabled_peers = [rb for rb in self._group_peers() if rb.is_enabled]
+        if len(enabled_peers) <= 1 or self not in enabled_peers:
+            return False
+        idx = enabled_peers.index(self)
+        target = enabled_peers[(idx + step) % len(enabled_peers)]
+        target.select()
+        target.focus(reason="keyboard")
+        return True
 
     def _handle_key_down(self, args: KeyEventArgs) -> None:
         super()._handle_key_down(args)
-        if not args.handled and self.is_enabled and args.key in {"space", "Return"}:
+        if args.handled or not self.is_enabled:
+            return
+        if args.key in {"space", "Return", "KP_Enter"}:
             args.handled = True
+            self.click(RoutedEventArgs(source=self, original_source=self))
             self.select()
+        elif args.key in {"Down", "Right"}:
+            if self._move_group_selection(1):
+                args.handled = True
+        elif args.key in {"Up", "Left"}:
+            if self._move_group_selection(-1):
+                args.handled = True
 
     def measure_override(self, available_size: Size) -> Size:
         geom = GeometryResolver.resolve("radio_button")
@@ -124,80 +173,16 @@ class RadioButton(Control):
         pad = self.padding
         circle = geom.indicator_size
         if not text:
-            return Size(circle + pad.horizontal, max(geom.default_height, circle + pad.vertical))
+            return Size(max(geom.min_width, circle + pad.horizontal), max(geom.default_height, circle + pad.vertical))
         ts = measure_text_with_backend(self, text, self.font_family, self.font_size, self.font_weight)
-        return Size(circle + geom.icon_spacing + ts.width + pad.horizontal + 2.0, max(geom.default_height, ts.height + pad.vertical))
+        return Size(
+            circle + geom.icon_spacing + ts.width + pad.horizontal + 2.0,
+            max(geom.default_height, max(circle, ts.height) + pad.vertical),
+        )
 
     def render_control(self, backend: Any, host: Any) -> None:
-        renderer = backend.renderer
-        if renderer is None:
-            return
-        canvas = host.native
-        palette = self.theme_palette
         parent_bg = resolve_parent_background(self)
-        renderer.clear(canvas)
-        try:
-            canvas.configure(bg=parent_bg)
-        except Exception:
-            pass
-
-        geom = GeometryResolver.resolve("radio_button")
-        state = self.current_visual_state
-        r = geom.indicator_size / 2.0
-        cx = 2.0 + r
-        cy = self.actual_height / 2.0
-        usable_w = max(1.0, self.actual_width - 1.0)
-        usable_h = max(1.0, self.actual_height - 1.0)
-
-        if not self.is_enabled:
-            ring_fill = palette.accent_disabled if self.is_checked else palette.control_fill_disabled
-            ring_outline = palette.border
-            dot_fill = palette.text_on_accent
-            text_fg = palette.text_disabled
-        elif self.is_checked:
-            ring_fill = palette.accent_pressed if state == VisualState.PRESSED else (
-                palette.accent_hover if state == VisualState.POINTER_OVER else palette.accent
-            )
-            ring_outline = ring_fill
-            dot_fill = palette.text_on_accent
-            text_fg = resolve_brush_color(self.foreground, palette.text_primary)
-        else:
-            ring_fill = palette.control_fill_secondary if state == VisualState.POINTER_OVER else palette.control_fill
-            ring_outline = palette.input_bottom_border
-            dot_fill = ""
-            text_fg = resolve_brush_color(self.foreground, palette.text_primary)
-
-        if self.is_focused:
-            renderer.draw_rounded_rect(
-                canvas, 0.5, 0.5, usable_w - 1.0, usable_h - 1.0,
-                radius=4.0, fill="", outline=palette.focus_stroke, outline_width=1.5,
-            )
-
-        canvas.create_oval(
-            cx - r, cy - r, cx + r, cy + r,
-            fill=ring_fill, outline=ring_outline, width=1.0 if self.is_checked else geom.border_thickness.left, tags=("fluent",),
-        )
-        if self.is_checked and dot_fill:
-            dr = 4.0 if state == VisualState.PRESSED else (6.0 if state == VisualState.POINTER_OVER else 5.0)
-            canvas.create_oval(
-                cx - dr, cy - dr, cx + dr, cy + dr,
-                fill=dot_fill, outline="", tags=("fluent",),
-            )
-
-        text = "" if self.content is None else str(self.content)
-        if text:
-            renderer.draw_text_aligned(
-                canvas,
-                text=text,
-                x=cx + r + geom.icon_spacing,
-                y=0.0,
-                width=max(0.0, usable_w - (cx + r + geom.icon_spacing + 2.0)),
-                height=self.actual_height,
-                color=text_fg,
-                font=make_tk_font(self.font_family, self.font_size, self.font_weight),
-                h_align=HorizontalAlignment.LEFT,
-                v_align=VerticalAlignment.CENTER,
-            )
+        self._RENDERER.render(self, backend, host, parent_bg)
 
 
 for _attr_val in RadioButton.__dict__.values():

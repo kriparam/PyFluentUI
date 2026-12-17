@@ -244,7 +244,7 @@ class FrameworkElement(DependencyObject):
 
         # Apply constructor keyword properties and event callbacks
         for key, value in kwargs.items():
-            if value is None and key not in {"width", "height", "name", "tag", "data_context", "style"}:
+            if value is None and key not in {"width", "height", "name", "tag", "data_context", "style", "is_checked"}:
                 continue
             snake = to_snake_case(key)
             if snake.startswith("on_"):
