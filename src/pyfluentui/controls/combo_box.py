@@ -12,7 +12,8 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import EventArgs, SelectionChangedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import CornerRadius, HorizontalAlignment, Size, Thickness, VerticalAlignment
 from pyfluentui.utilities.validation import coerce_bool, coerce_int, validate_positive
 
@@ -135,10 +136,11 @@ class ComboBox(Control):
         placeholder_text: str = "Select an item",
         **kwargs: Any,
     ) -> None:
+        geom = GeometryResolver.resolve("combo_box")
         if "padding" not in kwargs:
-            kwargs["padding"] = Thickness(10.0, 6.0, 28.0, 6.0)
+            kwargs["padding"] = geom.padding
         if "corner_radius" not in kwargs:
-            kwargs["corner_radius"] = CornerRadius(4.0)
+            kwargs["corner_radius"] = geom.corner_radius
         if "cursor" not in kwargs:
             kwargs["cursor"] = "hand"
         self._syncing_selection = False
@@ -253,8 +255,8 @@ class ComboBox(Control):
         x = canvas.winfo_rootx()
         y = canvas.winfo_rooty() + int(self.actual_height) + 2
         w = max(140, int(self.actual_width))
-        row_h = 32
-        h = min(int(self.max_drop_down_height), len(items) * row_h + 8)
+        row_h = int(GeometryResolver.resolve("menu_flyout").default_height + 2)
+        h = min(int(self.max_drop_down_height), len(items) * row_h + 10)
 
         popup = tk.Toplevel(canvas)
         popup.wm_overrideredirect(True)
@@ -267,26 +269,25 @@ class ComboBox(Control):
         def _draw_items(hover_idx: int = -1) -> None:
             inner.delete("all")
             for idx, item in enumerate(items):
-                ry = 4 + idx * row_h
+                ry = 5 + idx * row_h
                 is_sel = idx == self.selected_index
+                if is_sel or idx == hover_idx:
+                    inner.create_rectangle(5, ry, w - 7, ry + row_h - 3, fill=palette.subtle_fill_hover, outline="")
                 if is_sel:
-                    inner.create_rectangle(4, ry, w - 6, ry + row_h - 2, fill=palette.subtle_fill_hover, outline="")
-                    inner.create_rectangle(4, ry + 6, 7, ry + row_h - 8, fill=palette.accent, outline="")
-                elif idx == hover_idx:
-                    inner.create_rectangle(4, ry, w - 6, ry + row_h - 2, fill=palette.subtle_fill_hover, outline="")
+                    inner.create_rectangle(5, ry + 7, 8, ry + row_h - 10, fill=palette.accent, outline="")
                 inner.create_text(
                     16,
-                    ry + row_h / 2 - 1,
+                    ry + (row_h - 2) / 2,
                     text=self._format_item(item),
                     fill=palette.text_primary,
-                    font=make_tk_font(self.font_family, self.font_size, "normal"),
+                    font=make_tk_font(self.font_family, self.font_size, "semibold" if is_sel else "normal"),
                     anchor="w",
                 )
 
         _draw_items()
 
         def _index_at(ev: tk.Event[Any]) -> int:
-            idx = (ev.y - 4) // row_h
+            idx = (ev.y - 5) // row_h
             return idx if 0 <= idx < len(items) else -1
 
         def _on_motion(ev: tk.Event[Any]) -> None:
@@ -340,13 +341,14 @@ class ComboBox(Control):
             args.handled = True
 
     def measure_override(self, available_size: Size) -> Size:
+        geom = GeometryResolver.resolve("combo_box")
         header_h = 22.0 if self.header else 0.0
         candidates = [self.placeholder_text] + [self._format_item(i) for i in self._active_items()]
         max_w = max(
             measure_text_with_backend(self, c, self.font_family, self.font_size, self.font_weight).width
             for c in candidates
         )
-        return Size(max(140.0, max_w + self.padding.horizontal + 16.0), header_h + 32.0)
+        return Size(max(geom.min_width, max_w + self.padding.horizontal + 14.0), header_h + geom.default_height)
 
     def render_control(self, backend: Any, host: Any) -> None:
         renderer = backend.renderer
@@ -357,6 +359,8 @@ class ComboBox(Control):
         parent_bg = resolve_parent_background(self)
         header_h = 22.0 if self.header else 0.0
         box_h = max(24.0, self.actual_height - header_h)
+        usable_w = max(1.0, self.actual_width - 1.0)
+        usable_box_h = max(1.0, box_h - 1.0)
 
         fill, border, fg, elev = resolve_interactive_colors(self)
         renderer.clear(canvas)
@@ -366,6 +370,7 @@ class ComboBox(Control):
             pass
 
         if self.header:
+            hdr_tok = TypographyTokenResolver.resolve("text_box_header", self.font_family)
             renderer.draw_text_aligned(
                 canvas,
                 text=self.header,
@@ -374,26 +379,17 @@ class ComboBox(Control):
                 width=self.actual_width,
                 height=header_h - 2,
                 color=palette.text_primary if self.is_enabled else palette.text_disabled,
-                font=make_tk_font(self.font_family, max(12.0, self.font_size - 1), "normal"),
+                font=make_tk_font(hdr_tok.font_family, hdr_tok.font_size, hdr_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT,
                 v_align=VerticalAlignment.CENTER,
             )
 
-        if self.is_focused:
-            renderer.draw_rounded_rect(
-                canvas, 0.5, header_h + 0.5, self.actual_width - 1.0, box_h - 1.0,
-                radius=self.corner_radius, fill="", outline=palette.focus_stroke, outline_width=2.0,
-            )
-            pad = 2.0
-        else:
-            pad = 0.0
-
         renderer.draw_rounded_rect(
             canvas,
-            pad,
-            header_h + pad,
-            max(1.0, self.actual_width - pad * 2),
-            max(1.0, box_h - pad * 2),
+            0.0,
+            header_h,
+            usable_w,
+            usable_box_h,
             radius=self.corner_radius,
             fill=fill,
             outline=border,
@@ -401,8 +397,13 @@ class ComboBox(Control):
         )
         if elev and not self.is_focused:
             canvas.create_line(
-                4.0, header_h + box_h - 1.0, max(5.0, self.actual_width - 4.0), header_h + box_h - 1.0,
+                4.0, header_h + usable_box_h - 0.5, max(5.0, usable_w - 4.0), header_h + usable_box_h - 0.5,
                 fill=elev, width=1.0, tags=("fluent",),
+            )
+        if self.is_focused:
+            renderer.draw_rounded_rect(
+                canvas, 0.5, header_h + 0.5, max(1.0, usable_w - 1.0), max(1.0, usable_box_h - 1.0),
+                radius=self.corner_radius, fill="", outline=palette.focus_stroke, outline_width=2.0,
             )
 
         items = self._active_items()
@@ -414,7 +415,7 @@ class ComboBox(Control):
             text=display_text,
             x=self.padding.left,
             y=header_h,
-            width=max(0.0, self.actual_width - self.padding.horizontal),
+            width=max(0.0, usable_w - self.padding.horizontal),
             height=box_h,
             color=text_color,
             font=make_tk_font(self.font_family, self.font_size, self.font_weight),
@@ -423,7 +424,7 @@ class ComboBox(Control):
         )
         renderer.draw_chevron(
             canvas,
-            cx=self.actual_width - 14.0,
+            cx=usable_w - 14.0,
             cy=header_h + box_h / 2.0,
             size=10.0,
             color=palette.text_secondary if self.is_enabled else palette.text_disabled,

@@ -13,8 +13,9 @@ from pyfluentui.events.event_args import RoutedEventArgs
 from pyfluentui.events.input_events import KeyEventArgs, PointerEventArgs
 from pyfluentui.events.routed_event import RoutedEvent, RoutingStrategy
 from pyfluentui.styling.brushes import resolve_brush_color
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.theme_manager import ThemeManager
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.typography import TypographyTokenResolver, make_tk_font
 from pyfluentui.utilities.geometry import CornerRadius, HorizontalAlignment, Size, Thickness
 from pyfluentui.utilities.helpers import adjust_luminance
 from pyfluentui.utilities.validation import coerce_bool
@@ -104,7 +105,7 @@ def resolve_interactive_colors(
         border = resolve_brush_color(control.border_brush, fill)
         return fill, border, fg, None
 
-    if variant == "subtle":
+    if variant in {"subtle", "text"}:
         if state == VisualState.PRESSED:
             fill = palette.subtle_fill_pressed
         elif state == VisualState.POINTER_OVER:
@@ -224,10 +225,11 @@ class ButtonBase(Control):
     click: Event[RoutedEventArgs] = Event()
 
     def __init__(self, content: Any = "", **kwargs: Any) -> None:
+        geom = GeometryResolver.resolve("button")
         if "padding" not in kwargs:
-            kwargs["padding"] = Thickness(12.0, 6.0, 12.0, 6.0)
+            kwargs["padding"] = geom.padding
         if "corner_radius" not in kwargs:
-            kwargs["corner_radius"] = CornerRadius(4.0)
+            kwargs["corner_radius"] = geom.corner_radius
         if "cursor" not in kwargs:
             kwargs["cursor"] = "hand"
         self._can_execute_handler = lambda _s, _a: self._sync_command_can_execute()
@@ -269,27 +271,32 @@ class ButtonBase(Control):
             self.invoke_click()
 
     def measure_override(self, available_size: Size) -> Size:
+        geom = GeometryResolver.resolve("button")
         pad = self.padding
         text = "" if self.content is None else str(self.content)
         text_size = measure_text_with_backend(
             self, text, self.font_family, self.font_size, self.font_weight
         )
-        icon_w = 20.0 if self.icon else 0.0
-        icon_gap = 6.0 if (self.icon and text) else 0.0
+        icon_w = geom.icon_size if self.icon else 0.0
+        icon_gap = geom.icon_spacing if (self.icon and text) else 0.0
+        min_w = 64.0 if text else geom.min_width
         return Size(
-            max(32.0, text_size.width + icon_w + icon_gap + pad.horizontal + 4.0),
-            max(32.0, max(18.0 if self.icon else 0.0, text_size.height) + pad.vertical + 2.0),
+            max(min_w, text_size.width + icon_w + icon_gap + pad.horizontal + 2.0),
+            max(geom.default_height, max(geom.icon_size if self.icon else 0.0, text_size.height) + pad.vertical),
         )
 
     def render_control(self, backend: Any, host: Any) -> None:
         renderer = backend.renderer
         if renderer is None:
             return
+        geom = GeometryResolver.resolve("button")
         palette = self.theme_palette
+        is_default_btn = bool(getattr(self, "is_default", False)) and self.variant == "default"
         fill, border, fg, elev = resolve_interactive_colors(
-            self, accent_style=self.accent, variant=self.variant
+            self, accent_style=(self.accent or is_default_btn), variant=self.variant
         )
         parent_bg = resolve_parent_background(self)
+        no_border = self.variant in {"subtle", "text"} and not self._is_pointer_over
         renderer.draw_fluent_surface(
             host.native,
             width=self.actual_width,
@@ -297,7 +304,7 @@ class ButtonBase(Control):
             fill=fill,
             border_color=border,
             corner_radius=self.corner_radius,
-            border_thickness=0.0 if self.variant == "subtle" and not self._is_pointer_over else self.border_thickness,
+            border_thickness=0.0 if no_border else self.border_thickness,
             elevation_bottom_color=elev,
             focus_stroke_color=palette.focus_stroke,
             is_focused=self.is_focused,
@@ -307,20 +314,22 @@ class ButtonBase(Control):
         pad = self.padding
         inner_x = pad.left
         inner_w = max(0.0, self.actual_width - pad.horizontal)
+        inner_y = pad.top
+        inner_h = max(0.0, self.actual_height - pad.vertical)
         if self.icon:
-            icon_size = 15.0
+            icon_size = geom.icon_size
             if text:
                 tw = measure_text_with_backend(self, text, self.font_family, self.font_size, self.font_weight).width
-                group_w = icon_size + 6.0 + tw
+                group_w = icon_size + geom.icon_spacing + tw
                 start_x = pad.left + max(0.0, (inner_w - group_w) / 2.0)
                 renderer.draw_vector_icon(host.native, self.icon, start_x, (self.actual_height - icon_size) / 2.0, icon_size, fg)
                 renderer.draw_text_aligned(
                     host.native,
                     text=text,
-                    x=start_x + icon_size + 6.0,
-                    y=pad.top,
+                    x=start_x + icon_size + geom.icon_spacing,
+                    y=inner_y,
                     width=max(0.0, tw + 4.0),
-                    height=max(0.0, self.actual_height - pad.vertical),
+                    height=inner_h,
                     color=fg,
                     font=make_tk_font(self.font_family, self.font_size, self.font_weight),
                     h_align=HorizontalAlignment.LEFT,
@@ -340,9 +349,9 @@ class ButtonBase(Control):
                 host.native,
                 text=text,
                 x=inner_x,
-                y=pad.top,
+                y=inner_y,
                 width=inner_w,
-                height=max(0.0, self.actual_height - pad.vertical),
+                height=inner_h,
                 color=fg,
                 font=make_tk_font(self.font_family, self.font_size, self.font_weight),
                 h_align=self.horizontal_content_alignment,

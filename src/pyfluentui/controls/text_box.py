@@ -11,7 +11,8 @@ from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs, TextChangedEventArgs
 from pyfluentui.styling.brushes import resolve_brush_color
-from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.styling.geometry_tokens import GeometryResolver
+from pyfluentui.styling.typography import TypographyTokenResolver, get_font_metrics, make_tk_font
 from pyfluentui.utilities.geometry import (
     CornerRadius,
     HorizontalAlignment,
@@ -174,10 +175,11 @@ class TextBox(Control):
     selection_changed: Event[RoutedEventArgs] = Event()
 
     def __init__(self, text: str = "", placeholder_text: str = "", **kwargs: Any) -> None:
+        geom = GeometryResolver.resolve("text_box")
         if "padding" not in kwargs:
-            kwargs["padding"] = Thickness(10.0, 6.0, 10.0, 6.0)
+            kwargs["padding"] = geom.padding
         if "corner_radius" not in kwargs:
-            kwargs["corner_radius"] = CornerRadius(4.0)
+            kwargs["corner_radius"] = geom.corner_radius
         if "cursor" not in kwargs:
             kwargs["cursor"] = "ibeam"
         self._syncing_native = False
@@ -336,12 +338,13 @@ class TextBox(Control):
         return header_h, desc_h
 
     def measure_override(self, available_size: Size) -> Size:
+        geom = GeometryResolver.resolve("text_box")
         header_h, desc_h = self._layout_metrics()
-        box_h = 84.0 if self._is_multiline() else 32.0
+        box_h = 84.0 if self._is_multiline() else geom.default_height
         measured = measure_text_with_backend(
             self, self.text or self.placeholder_text or "Sample text", self.font_family, self.font_size, self.font_weight
         )
-        return Size(max(180.0, measured.width + self.padding.horizontal + 28.0), header_h + box_h + desc_h)
+        return Size(max(geom.min_width, measured.width + self.padding.horizontal + 28.0), header_h + box_h + desc_h)
 
     def render_control(self, backend: Any, host: Any) -> None:
         renderer = backend.renderer
@@ -361,6 +364,7 @@ class TextBox(Control):
             pass
 
         if self.header:
+            hdr_tok = TypographyTokenResolver.resolve("text_box_header", self.font_family)
             renderer.draw_text_aligned(
                 canvas,
                 text=self.header,
@@ -369,7 +373,7 @@ class TextBox(Control):
                 width=self.actual_width,
                 height=header_h - 2,
                 color=palette.text_primary if self.is_enabled else palette.text_disabled,
-                font=make_tk_font(self.font_family, max(12.0, self.font_size - 1), "normal"),
+                font=make_tk_font(hdr_tok.font_family, hdr_tok.font_size, hdr_tok.font_weight),
                 h_align=HorizontalAlignment.LEFT,
                 v_align=VerticalAlignment.CENTER,
             )
@@ -402,33 +406,37 @@ class TextBox(Control):
             border = v_color
             bottom_line = v_color
 
+        usable_w = max(1.0, self.actual_width - 1.0)
         renderer.draw_rounded_rect(
             canvas,
             0.0,
             box_y,
-            max(1.0, self.actual_width - 1.0),
+            usable_w,
             box_h,
             radius=self.corner_radius,
             fill=bg,
             outline=border,
             outline_width=1.0,
         )
-        # WinUI 3 bottom accent / focus indicator
-        line_w = 2.0 if self.is_focused and self.is_enabled else 1.0
+        # WinUI 3 bottom accent / focus / validation indicator clipped cleanly to bottom corner inset
+        line_w = 2.0 if (self.is_focused and self.is_enabled) or vstate in {"error", "warning", "valid"} else 1.0
+        r_bl = self.corner_radius.bottom_left if isinstance(self.corner_radius, CornerRadius) else float(self.corner_radius)
+        bx_inset = max(3.0, r_bl * 0.75)
         canvas.create_line(
-            3.0,
-            box_y + box_h - 1.0,
-            max(4.0, self.actual_width - 3.0),
-            box_y + box_h - 1.0,
+            bx_inset,
+            box_y + box_h - (1.0 if line_w > 1.0 else 0.5),
+            max(bx_inset + 1.0, usable_w - bx_inset),
+            box_y + box_h - (1.0 if line_w > 1.0 else 0.5),
             fill=bottom_line,
             width=line_w,
             tags=("fluent",),
         )
 
-        # Position inner native input widget (hide when empty & unfocused so Canvas placeholder is never occluded)
+        # Position inner native input widget using measured font metrics so live text matches placeholder baseline
         show_clear = self.clear_button_enabled and bool(self.text) and self.is_enabled and not self.is_read_only
         right_reserve = self._right_reserve(show_clear)
         show_native_entry = bool(self.text) or self.is_focused
+        metrics = get_font_metrics(self.font_family, self.font_size, self.font_weight, backend=self._backend)
         if self._entry_handle is not None:
             w = self._entry_handle.native
             fg = resolve_brush_color(self.foreground, palette.text_primary if self.is_enabled else palette.text_disabled)
@@ -447,10 +455,14 @@ class TextBox(Control):
             except Exception:
                 pass
             if show_native_entry:
-                ix = int(self.padding.left)
-                iy = int(box_y + 4)
-                iw = max(10, int(self.actual_width - self.padding.left - right_reserve))
-                ih = max(14, int(box_h - 8))
+                ix = int(round(self.padding.left))
+                iw = max(10, int(round(usable_w - self.padding.left - right_reserve)))
+                if self._entry_handle.kind == "entry":
+                    ih = min(max(16, int(round(box_h - 6.0))), max(18, int(round(metrics.linespace + 2.0))))
+                    iy = int(round(box_y + (box_h - ih) / 2.0))
+                else:
+                    iy = int(round(box_y + 5.0))
+                    ih = max(14, int(round(box_h - 10.0)))
                 try:
                     w.place(x=ix, y=iy, width=iw, height=ih)
                 except Exception:
@@ -461,15 +473,15 @@ class TextBox(Control):
                 except Exception:
                     pass
 
-        # Placeholder when empty
+        # Placeholder when empty (aligned directly to inner input bounds)
         if not self.text and self.placeholder_text:
             ph_item = renderer.draw_text_aligned(
                 canvas,
                 text=self.placeholder_text,
-                x=self.padding.left,
-                y=box_y + 2,
-                width=max(0.0, self.actual_width - self.padding.left - right_reserve),
-                height=max(0.0, box_h - 4),
+                x=self.padding.left + 1.0,
+                y=box_y if not self._is_multiline() else box_y + 5.0,
+                width=max(0.0, usable_w - self.padding.left - right_reserve),
+                height=box_h if not self._is_multiline() else max(0.0, box_h - 10.0),
                 color=palette.text_secondary if self.is_enabled else palette.text_disabled,
                 font=make_tk_font(self.font_family, self.font_size, "normal"),
                 h_align=HorizontalAlignment.LEFT,

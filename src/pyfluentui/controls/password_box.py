@@ -10,6 +10,7 @@ from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.events.event import Event
 from pyfluentui.events.event_args import RoutedEventArgs
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.typography import make_tk_font
 from pyfluentui.utilities.validation import coerce_bool
 
@@ -51,6 +52,9 @@ class PasswordBox(TextBox):
     password_changed: Event[RoutedEventArgs] = Event()
 
     def __init__(self, password: str = "", placeholder_text: str = "", **kwargs: Any) -> None:
+        geom = GeometryResolver.resolve("password_box")
+        kwargs.setdefault("padding", geom.padding)
+        kwargs.setdefault("corner_radius", geom.corner_radius)
         self._syncing_pwd = False
         kwargs.setdefault("clear_button_enabled", False)
         kwargs["is_password"] = True
@@ -91,21 +95,22 @@ class PasswordBox(TextBox):
             palette = self.theme_palette
             header_h, desc_h = self._layout_metrics()
             box_h = max(24.0, self.actual_height - header_h - desc_h)
-            cx = self.actual_width - 15.0
+            cx = self.actual_width - 17.0
             cy = header_h + box_h / 2.0
             reveal_tag = "fluent_pwd_reveal"
-            canvas.create_text(
-                cx,
-                cy,
-                text="◉" if not self.is_password_revealed else "◎",
-                fill=palette.text_secondary,
-                font=make_tk_font(self.font_family, 11, "normal"),
-                tags=("fluent", reveal_tag),
-            )
+            stroke = palette.accent if self.is_password_revealed else palette.text_secondary
+            # Crisp vector eye contour + pupil
+            canvas.create_arc(cx - 7.0, cy - 5.5, cx + 7.0, cy + 5.5, start=15, extent=150, style="arc", outline=stroke, width=1.4, tags=("fluent", reveal_tag))
+            canvas.create_arc(cx - 7.0, cy - 5.5, cx + 7.0, cy + 5.5, start=195, extent=150, style="arc", outline=stroke, width=1.4, tags=("fluent", reveal_tag))
+            canvas.create_oval(cx - 2.3, cy - 2.3, cx + 2.3, cy + 2.3, fill=stroke, outline="", tags=("fluent", reveal_tag))
+            if self.is_password_revealed:
+                canvas.create_line(cx - 6.0, cy + 5.0, cx + 6.0, cy - 5.0, fill=stroke, width=1.5, capstyle="round", tags=("fluent", reveal_tag))
+            hit = canvas.create_rectangle(cx - 11.0, cy - 10.0, cx + 11.0, cy + 10.0, fill="", outline="", tags=("fluent", reveal_tag))
             canvas.tag_bind(reveal_tag, "<Button-1>", lambda _e: self._toggle_reveal())
+            _ = hit
 
     def _right_reserve(self, show_clear: bool) -> float:
-        return 26.0 if (show_clear or (bool(self.text) and self.is_enabled)) else 8.0
+        return 32.0 if (show_clear or (bool(self.text) and self.is_enabled)) else 8.0
 
     def _toggle_reveal(self) -> None:
         self.is_password_revealed = not self.is_password_revealed

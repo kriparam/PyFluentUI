@@ -10,6 +10,7 @@ from pyfluentui.core.control import VisualState
 from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
 from pyfluentui.styling.brushes import resolve_brush_color
+from pyfluentui.styling.geometry_tokens import GeometryResolver
 from pyfluentui.styling.typography import make_tk_font
 
 
@@ -26,6 +27,10 @@ class HyperlinkButton(ButtonBase):
     navigate_uri: str | None = navigate_uri_property  # type: ignore[assignment]
 
     def __init__(self, content: Any = "", navigate_uri: str | None = None, **kwargs: Any) -> None:
+        geom = GeometryResolver.resolve("hyperlink_button")
+        kwargs.setdefault("padding", geom.padding)
+        kwargs.setdefault("corner_radius", geom.corner_radius)
+        kwargs.setdefault("border_thickness", geom.border_thickness)
         if navigate_uri is not None:
             kwargs["navigate_uri"] = navigate_uri
         super().__init__(content=content, **kwargs)
