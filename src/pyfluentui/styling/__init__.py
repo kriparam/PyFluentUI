@@ -11,24 +11,53 @@ from pyfluentui.styling.colors import (
     DesignTokens,
     SpacingScale,
 )
-from pyfluentui.styling.control_templates import ControlTemplate
+from pyfluentui.styling.control_templates import (
+    ControlRenderer,
+    ControlStyle,
+    ControlTemplate,
+    StyleResolver,
+    ThemeResourceResolver,
+    VisualStateManager,
+)
+from pyfluentui.styling.geometry_tokens import ControlGeometrySpec, GeometryResolver
 from pyfluentui.styling.materials import MaterialKind, SurfaceMaterial, resolve_material
 from pyfluentui.styling.resource_dictionary import ResourceDictionary
 from pyfluentui.styling.resources import find_resource
 from pyfluentui.styling.styles import Setter, Style
 from pyfluentui.styling.theme import DARK_THEME, HIGH_CONTRAST_THEME, LIGHT_THEME, Theme, ThemeMode
 from pyfluentui.styling.theme_manager import ThemeChangedEventArgs, ThemeManager
-from pyfluentui.styling.typography import TypographyRamp, TypographyToken, make_tk_font, resolve_font_family
+from pyfluentui.styling.typography import (
+    ControlTypography,
+    FontFallbackProvider,
+    FontFamilyResolver,
+    FontMetrics,
+    FontResourceManager,
+    TypographyRamp,
+    TypographyToken,
+    TypographyTokenResolver,
+    get_font_metrics,
+    make_tk_font,
+    resolve_font_family,
+)
 
 __all__ = [
     "AcrylicBrush",
     "Brush",
     "ColorPalette",
+    "ControlGeometrySpec",
+    "ControlRenderer",
+    "ControlStyle",
     "ControlTemplate",
+    "ControlTypography",
     "DARK_PALETTE",
     "DARK_THEME",
     "DesignTokens",
     "FLUENT_TOKENS",
+    "FontFallbackProvider",
+    "FontFamilyResolver",
+    "FontMetrics",
+    "FontResourceManager",
+    "GeometryResolver",
     "HIGH_CONTRAST_PALETTE",
     "HIGH_CONTRAST_THEME",
     "LIGHT_PALETTE",
@@ -41,15 +70,20 @@ __all__ = [
     "SolidColorBrush",
     "SpacingScale",
     "Style",
+    "StyleResolver",
     "SurfaceMaterial",
     "Theme",
     "ThemeChangedEventArgs",
     "ThemeManager",
     "ThemeMode",
+    "ThemeResourceResolver",
     "TypographyRamp",
     "TypographyToken",
+    "TypographyTokenResolver",
+    "VisualStateManager",
     "ease_out_cubic",
     "find_resource",
+    "get_font_metrics",
     "interpolate_color",
     "lerp",
     "make_tk_font",

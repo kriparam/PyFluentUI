@@ -14,7 +14,7 @@ def rounded_rect_points(
     x2: float,
     y2: float,
     radius: CornerRadius | float,
-    steps: int = 12,
+    steps: int = 16,
 ) -> list[float]:
     """Generate polygon points for a geometrically accurate rounded rectangle."""
     if isinstance(radius, (int, float)):
@@ -112,49 +112,65 @@ class CanvasRenderer:
             return
 
         bw = border_thickness.left if isinstance(border_thickness, Thickness) else float(border_thickness)
-        if is_focused and focus_stroke_color:
-            # Outer focus ring
-            self.draw_rounded_rect(
-                canvas,
-                0.5,
-                0.5,
-                width - 1.0,
-                height - 1.0,
-                radius=corner_radius,
-                fill="",
-                outline=focus_stroke_color,
-                outline_width=2.0,
-            )
-            pad = 2.0
-        else:
-            pad = 0.0
+        usable_w = max(1.0, width - 1.0)
+        usable_h = max(1.0, height - 1.0)
 
         self.draw_rounded_rect(
             canvas,
-            pad,
-            pad,
-            max(1.0, width - pad * 2),
-            max(1.0, height - pad * 2),
+            0.0,
+            0.0,
+            usable_w,
+            usable_h,
             radius=corner_radius,
             fill=fill,
             outline=border_color,
             outline_width=bw,
         )
 
-        if elevation_bottom_color and not is_focused and height > 6:
+        if elevation_bottom_color and not is_focused and usable_h > 6:
             r = corner_radius.bottom_left if isinstance(corner_radius, CornerRadius) else float(corner_radius)
-            x_start = pad + max(2.0, r * 0.6)
-            x_end = width - pad - max(2.0, r * 0.6)
+            x_start = max(2.0, r * 0.65)
+            x_end = usable_w - max(2.0, r * 0.65)
             if x_end > x_start:
                 canvas.create_line(
                     x_start,
-                    height - pad - 1.0,
+                    usable_h - 0.5,
                     x_end,
-                    height - pad - 1.0,
+                    usable_h - 0.5,
                     fill=elevation_bottom_color,
                     width=1,
                     tags=("fluent",),
                 )
+
+        if is_focused and focus_stroke_color:
+            self.draw_rounded_rect(
+                canvas,
+                0.5,
+                0.5,
+                max(1.0, usable_w - 1.0),
+                max(1.0, usable_h - 1.0),
+                radius=corner_radius,
+                fill="",
+                outline=focus_stroke_color,
+                outline_width=2.0,
+            )
+
+    def draw_pill(
+        self,
+        canvas: Any,
+        x: float,
+        y: float,
+        width: float,
+        height: float,
+        fill: str = "",
+        outline: str = "",
+        outline_width: float = 1.0,
+    ) -> Any:
+        """Draw a pill-shaped capsule with radius = min(width, height) / 2."""
+        r = min(max(0.0, width), max(0.0, height)) / 2.0
+        return self.draw_rounded_rect(
+            canvas, x, y, width, height, radius=r, fill=fill, outline=outline, outline_width=outline_width
+        )
 
     def draw_text_aligned(
         self,
