@@ -368,7 +368,7 @@ class FrameworkElement(DependencyObject):
         """Override in subclasses to return natural content size."""
         return Size(0.0, 0.0)
 
-    def arrange(self, final_rect: Rect) -> None:
+    def arrange(self, final_rect: Rect, *, ignore_explicit_size: bool = False) -> None:
         """Two-pass layout step 2: resolve aligned bounds and apply to backend host."""
         if self.visibility == Visibility.COLLAPSED:
             self._layout_rect = Rect(final_rect.x, final_rect.y, 0.0, 0.0)
@@ -388,15 +388,28 @@ class FrameworkElement(DependencyObject):
         desired_w = max(0.0, self._desired_size.width - margin.horizontal)
         desired_h = max(0.0, self._desired_size.height - margin.vertical)
 
-        target_w = self.width if self.width is not None else (
-            slot_w if self.horizontal_alignment == HorizontalAlignment.STRETCH else min(desired_w, slot_w)
+        target_w = (
+            slot_w
+            if ignore_explicit_size
+            else (
+                self.width
+                if self.width is not None
+                else (slot_w if self.horizontal_alignment == HorizontalAlignment.STRETCH else min(desired_w, slot_w))
+            )
         )
-        target_h = self.height if self.height is not None else (
-            slot_h if self.vertical_alignment == VerticalAlignment.STRETCH else min(desired_h, slot_h)
+        target_h = (
+            slot_h
+            if ignore_explicit_size
+            else (
+                self.height
+                if self.height is not None
+                else (slot_h if self.vertical_alignment == VerticalAlignment.STRETCH else min(desired_h, slot_h))
+            )
         )
 
-        target_w = max(self.min_width, min(target_w, self.max_width, slot_w if self.width is None else target_w))
-        target_h = max(self.min_height, min(target_h, self.max_height, slot_h if self.height is None else target_h))
+        if not ignore_explicit_size:
+            target_w = max(self.min_width, min(target_w, self.max_width, slot_w if self.width is None else target_w))
+            target_h = max(self.min_height, min(target_h, self.max_height, slot_h if self.height is None else target_h))
 
         # Horizontal alignment offset
         if self.horizontal_alignment == HorizontalAlignment.CENTER:

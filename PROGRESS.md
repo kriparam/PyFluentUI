@@ -11,16 +11,19 @@
 - Verified with 15 passing unit and real-Tkinter integration tests.
 
 ## Phase 2 — Basic Controls
-- **Status**: `IN_PROGRESS`
+- **Status**: `VERIFIED`
+- Implemented all 17 basic Fluent controls (`Button`, `RepeatButton`, `ToggleButton`, `HyperlinkButton`, `TextBlock`, `TextBox`, `PasswordBox`, `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`, `Slider`, `ProgressBar`, `ProgressRing`, `Image`, `Separator`, `ScrollBar`) and `examples/hello_world/main.py`.
 
 ## Phase 3 — Layout Engine
-- **Status**: `NOT_STARTED`
+- **Status**: `VERIFIED`
+- Implemented `Panel`, `StackPanel`, `Grid` (Auto/Pixel/Star/Spans), `Canvas`, `WrapPanel`, `DockPanel`, `RelativePanel`, `ScrollViewer`, and `Viewbox` with two-pass Measure/Arrange.
 
 ## Phase 4 — Fluent Styling & Themes
-- **Status**: `NOT_STARTED`
+- **Status**: `VERIFIED`
+- Implemented Light/Dark/System themes, semantic color palettes, typography ramp, brushes, `ResourceDictionary`, `Style`, `ControlTemplate`, and `PropertyAnimation` with live theme switching verified in real Tkinter integration tests (30/30 tests passing).
 
 ## Phase 5 — Advanced Controls
-- **Status**: `NOT_STARTED`
+- **Status**: `IN_PROGRESS`
 
 ## Phase 6 — Data Binding, MVVM, Navigation & Icons
 - **Status**: `NOT_STARTED`

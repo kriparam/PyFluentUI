@@ -228,12 +228,16 @@ class MockBackend(Backend):
     def cancel_scheduled(self, token: Any) -> None:
         return None
 
-    def flush_scheduled(self) -> int:
+    def flush_scheduled(self, max_rounds: int = 1) -> int:
         count = 0
-        while self.scheduled:
-            _, cb = self.scheduled.pop(0)
-            cb()
-            count += 1
+        rounds = 0
+        while self.scheduled and rounds < max_rounds:
+            pending = list(self.scheduled)
+            self.scheduled.clear()
+            for _, cb in pending:
+                cb()
+                count += 1
+            rounds += 1
         return count
 
     def run_loop(self) -> None:

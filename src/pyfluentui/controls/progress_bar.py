@@ -1,0 +1,158 @@
+"""Fluent ProgressBar control supporting determinate and indeterminate states."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from pyfluentui.controls._helpers import resolve_parent_background
+from pyfluentui.core.control import Control
+from pyfluentui.core.dependency_property import DependencyProperty
+from pyfluentui.core.property_metadata import PropertyMetadata
+from pyfluentui.styling.typography import make_tk_font
+from pyfluentui.utilities.geometry import HorizontalAlignment, Orientation, Size, VerticalAlignment
+from pyfluentui.utilities.validation import coerce_bool, coerce_float
+
+
+class ProgressBar(Control):
+    """Fluent horizontal or vertical progress indicator bar."""
+
+    minimum_property = DependencyProperty.register(
+        "minimum", float, object, PropertyMetadata(default_value=0.0, coerce_value_callback=lambda _o, v: coerce_float(v), affects_render=True)
+    )
+    maximum_property = DependencyProperty.register(
+        "maximum", float, object, PropertyMetadata(default_value=100.0, coerce_value_callback=lambda _o, v: coerce_float(v), affects_render=True)
+    )
+    value_property = DependencyProperty.register(
+        "value", float, object, PropertyMetadata(default_value=0.0, coerce_value_callback=lambda _o, v: coerce_float(v), affects_render=True)
+    )
+    is_indeterminate_property = DependencyProperty.register(
+        "is_indeterminate",
+        bool,
+        object,
+        PropertyMetadata(
+            default_value=False,
+            coerce_value_callback=lambda _o, v: coerce_bool(v),
+            property_changed_callback=lambda o, a: o._on_indeterminate_changed(a.new_value),
+            affects_render=True,
+        ),
+    )
+    show_progress_text_property = DependencyProperty.register(
+        "show_progress_text",
+        bool,
+        object,
+        PropertyMetadata(default_value=False, coerce_value_callback=lambda _o, v: coerce_bool(v), affects_measure=True, affects_render=True),
+    )
+    orientation_property = DependencyProperty.register(
+        "orientation",
+        Orientation,
+        object,
+        PropertyMetadata(default_value=Orientation.HORIZONTAL, coerce_value_callback=lambda _o, v: Orientation.coerce(v), affects_measure=True, affects_render=True),
+    )
+
+    minimum: float = minimum_property  # type: ignore[assignment]
+    maximum: float = maximum_property  # type: ignore[assignment]
+    value: float = value_property  # type: ignore[assignment]
+    is_indeterminate: bool = is_indeterminate_property  # type: ignore[assignment]
+    show_progress_text: bool = show_progress_text_property  # type: ignore[assignment]
+    orientation: Orientation = orientation_property  # type: ignore[assignment]
+
+    def __init__(self, value: float = 0.0, maximum: float = 100.0, **kwargs: Any) -> None:
+        if "focusable" not in kwargs:
+            kwargs["focusable"] = False
+        if "is_tab_stop" not in kwargs:
+            kwargs["is_tab_stop"] = False
+        self._anim_phase = 0.0
+        self._anim_token: Any = None
+        super().__init__(maximum=maximum, value=value, **kwargs)
+
+    def _on_indeterminate_changed(self, active: bool) -> None:
+        if active:
+            self._start_anim()
+        else:
+            self._stop_anim()
+
+    def on_loaded(self) -> None:
+        if self.is_indeterminate:
+            self._start_anim()
+
+    def on_unloaded(self) -> None:
+        self._stop_anim()
+
+    def _start_anim(self) -> None:
+        if self._backend is None or self._anim_token is not None:
+            return
+        self._tick_anim()
+
+    def _tick_anim(self) -> None:
+        if not self.is_indeterminate or self._backend is None or not self.is_loaded:
+            self._anim_token = None
+            return
+        self._anim_phase = (self._anim_phase + 0.04) % 1.4
+        self.render()
+        self._anim_token = self._backend.invoke_after(33, self._tick_anim)
+
+    def _stop_anim(self) -> None:
+        if self._anim_token is not None and self._backend is not None:
+            self._backend.cancel_scheduled(self._anim_token)
+            self._anim_token = None
+
+    def measure_override(self, available_size: Size) -> Size:
+        if self.orientation == Orientation.HORIZONTAL:
+            return Size(200.0, 24.0 if self.show_progress_text else 8.0)
+        return Size(12.0, 160.0)
+
+    def render_control(self, backend: Any, host: Any) -> None:
+        renderer = backend.renderer
+        if renderer is None:
+            return
+        canvas = host.native
+        palette = self.theme_palette
+        parent_bg = resolve_parent_background(self)
+        renderer.clear(canvas)
+        try:
+            canvas.configure(bg=parent_bg)
+        except Exception:
+            pass
+
+        fill_color = palette.accent if self.is_enabled else palette.accent_disabled
+        track_color = palette.control_border
+
+        if self.orientation == Orientation.HORIZONTAL:
+            bar_h = 4.0
+            by = (self.actual_height - bar_h) / 2.0 if not self.show_progress_text else self.actual_height - 6.0
+            renderer.draw_rounded_rect(canvas, 0.0, by, self.actual_width, bar_h, radius=2.0, fill=track_color, outline="")
+            if self.is_indeterminate:
+                seg_w = max(24.0, self.actual_width * 0.35)
+                sx = (self._anim_phase * (self.actual_width + seg_w)) - seg_w
+                x1 = max(0.0, sx)
+                x2 = min(self.actual_width, sx + seg_w)
+                if x2 > x1:
+                    renderer.draw_rounded_rect(canvas, x1, by, x2 - x1, bar_h, radius=2.0, fill=fill_color, outline="")
+            else:
+                span = max(1e-9, self.maximum - self.minimum)
+                ratio = max(0.0, min(1.0, (self.value - self.minimum) / span))
+                fw = self.actual_width * ratio
+                if fw > 0:
+                    renderer.draw_rounded_rect(canvas, 0.0, by, fw, bar_h, radius=2.0, fill=fill_color, outline="")
+                if self.show_progress_text:
+                    pct = int(round(ratio * 100))
+                    renderer.draw_text_aligned(
+                        canvas, f"{pct}%", 0.0, 0.0, self.actual_width, max(12.0, by - 2.0),
+                        color=palette.text_secondary, font=make_tk_font(self.font_family, 11.0, "normal"),
+                        h_align=HorizontalAlignment.RIGHT, v_align=VerticalAlignment.CENTER,
+                    )
+        else:
+            bar_w = 4.0
+            bx = (self.actual_width - bar_w) / 2.0
+            renderer.draw_rounded_rect(canvas, bx, 0.0, bar_w, self.actual_height, radius=2.0, fill=track_color, outline="")
+            span = max(1e-9, self.maximum - self.minimum)
+            ratio = max(0.0, min(1.0, (self.value - self.minimum) / span))
+            fh = self.actual_height * ratio
+            if fh > 0:
+                renderer.draw_rounded_rect(canvas, bx, self.actual_height - fh, bar_w, fh, radius=2.0, fill=fill_color, outline="")
+
+
+for _attr_val in ProgressBar.__dict__.values():
+    if isinstance(_attr_val, DependencyProperty):
+        _attr_val.owner_type = ProgressBar
+        DependencyProperty._registry[(ProgressBar, _attr_val.name)] = _attr_val
