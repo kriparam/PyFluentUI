@@ -98,6 +98,18 @@ class ComboBox(Control):
         object,
         PropertyMetadata(default_value="", affects_measure=True, affects_render=True),
     )
+    display_member_path_property = DependencyProperty.register(
+        "display_member_path",
+        str,
+        object,
+        PropertyMetadata(default_value="", affects_measure=True, affects_render=True),
+    )
+    item_template_property = DependencyProperty.register(
+        "item_template",
+        Any,
+        object,
+        PropertyMetadata(default_value=None, affects_measure=True, affects_render=True),
+    )
 
     items: list[Any] = items_property  # type: ignore[assignment]
     items_source: Any = items_source_property  # type: ignore[assignment]
@@ -109,6 +121,8 @@ class ComboBox(Control):
     is_drop_down_open: bool = is_drop_down_open_property  # type: ignore[assignment]
     max_drop_down_height: float = max_drop_down_height_property  # type: ignore[assignment]
     header: str = header_property  # type: ignore[assignment]
+    display_member_path: str = display_member_path_property  # type: ignore[assignment]
+    item_template: Any = item_template_property  # type: ignore[assignment]
 
     selection_changed: Event[SelectionChangedEventArgs] = Event()
     drop_down_opened: Event[EventArgs] = Event()
@@ -140,6 +154,30 @@ class ComboBox(Control):
         if self.items_source is not None:
             return list(self.items_source)
         return self.items
+
+    def _format_item(self, item: Any) -> str:
+        """Render an item using item_template or display_member_path when provided."""
+        if item is None:
+            return ""
+        tpl = self.get_value(ComboBox.item_template_property)
+        if callable(tpl):
+            try:
+                return str(tpl(item))
+            except Exception:
+                pass
+        path = self.get_value(ComboBox.display_member_path_property) or ""
+        if path:
+            cur = item
+            for part in path.split("."):
+                if isinstance(cur, dict):
+                    cur = cur.get(part)
+                else:
+                    cur = getattr(cur, part, None)
+                if cur is None:
+                    break
+            if cur is not None:
+                return str(cur)
+        return str(item)
 
     def _on_items_source_changed(self, new_source: Any) -> None:
         if new_source is not None:
@@ -239,7 +277,7 @@ class ComboBox(Control):
                 inner.create_text(
                     16,
                     ry + row_h / 2 - 1,
-                    text=str(item),
+                    text=self._format_item(item),
                     fill=palette.text_primary,
                     font=make_tk_font(self.font_family, self.font_size, "normal"),
                     anchor="w",
@@ -303,7 +341,7 @@ class ComboBox(Control):
 
     def measure_override(self, available_size: Size) -> Size:
         header_h = 22.0 if self.header else 0.0
-        candidates = [self.placeholder_text] + [str(i) for i in self._active_items()]
+        candidates = [self.placeholder_text] + [self._format_item(i) for i in self._active_items()]
         max_w = max(
             measure_text_with_backend(self, c, self.font_family, self.font_size, self.font_weight).width
             for c in candidates
@@ -369,7 +407,7 @@ class ComboBox(Control):
 
         items = self._active_items()
         has_sel = 0 <= self.selected_index < len(items)
-        display_text = str(items[self.selected_index]) if has_sel else self.placeholder_text
+        display_text = self._format_item(items[self.selected_index]) if has_sel else self.placeholder_text
         text_color = fg if has_sel else (palette.text_secondary if self.is_enabled else palette.text_disabled)
         renderer.draw_text_aligned(
             canvas,

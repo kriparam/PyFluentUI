@@ -8,6 +8,7 @@ from pyfluentui.controls.auto_suggest_box import (
 )
 from pyfluentui.controls.breadcrumb_bar import BreadcrumbBar, BreadcrumbBarItemClickedEventArgs
 from pyfluentui.controls.button import Button
+from pyfluentui.controls.calendar_date_picker import CalendarDatePicker
 from pyfluentui.controls.calendar_view import CalendarView, CalendarViewSelectedDatesChangedEventArgs
 from pyfluentui.controls.check_box import CheckBox
 from pyfluentui.controls.color_picker import ColorChangedEventArgs, ColorPicker
@@ -24,6 +25,7 @@ from pyfluentui.controls.hyperlink_button import HyperlinkButton
 from pyfluentui.controls.icon import FontIcon, IconElement, ImageIcon, PathIcon, SymbolIcon
 from pyfluentui.controls.image import Image
 from pyfluentui.controls.info_bar import InfoBar, InfoBarSeverity
+from pyfluentui.controls.items_repeater import ItemsRepeater
 from pyfluentui.controls.list_view import ItemClickEventArgs, ListView, ListViewSelectionMode
 from pyfluentui.controls.media_player import MediaPlayer
 from pyfluentui.controls.menu_flyout import (
@@ -31,6 +33,7 @@ from pyfluentui.controls.menu_flyout import (
     MenuFlyoutItem,
     MenuFlyoutItemBase,
     MenuFlyoutSeparator,
+    MenuFlyoutSubItem,
     ToggleMenuFlyoutItem,
 )
 from pyfluentui.controls.navigation_view import (
@@ -78,6 +81,7 @@ __all__ = [
     "BreadcrumbBar",
     "BreadcrumbBarItemClickedEventArgs",
     "Button",
+    "CalendarDatePicker",
     "CalendarView",
     "CalendarViewSelectedDatesChangedEventArgs",
     "CheckBox",
@@ -104,6 +108,7 @@ __all__ = [
     "InfoBar",
     "InfoBarSeverity",
     "ItemClickEventArgs",
+    "ItemsRepeater",
     "ListView",
     "ListViewSelectionMode",
     "MediaPlayer",
@@ -111,6 +116,7 @@ __all__ = [
     "MenuFlyoutItem",
     "MenuFlyoutItemBase",
     "MenuFlyoutSeparator",
+    "MenuFlyoutSubItem",
     "NavigationView",
     "NavigationViewItem",
     "NavigationViewItemHeader",

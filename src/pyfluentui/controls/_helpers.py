@@ -142,6 +142,34 @@ def resolve_interactive_colors(
     return fill, border, fg, elev
 
 
+def update_command_subscription(owner: Any, old_cmd: Any, new_cmd: Any) -> None:
+    """Attach or detach CanExecuteChanged subscriptions when a control's command changes."""
+    handler = getattr(owner, "_can_execute_handler", None)
+    if handler is None:
+        handler = lambda _s, _a: sync_command_can_execute(owner)
+        owner._can_execute_handler = handler
+    if old_cmd is not None and hasattr(old_cmd, "can_execute_changed"):
+        old_cmd.can_execute_changed -= handler
+    if new_cmd is not None and hasattr(new_cmd, "can_execute_changed"):
+        new_cmd.can_execute_changed += handler
+    sync_command_can_execute(owner)
+
+
+def sync_command_can_execute(owner: Any) -> None:
+    """Synchronize owner.is_enabled from owner.command.can_execute(command_parameter)."""
+    cmd = getattr(owner, "command", None)
+    if cmd is not None and hasattr(cmd, "can_execute"):
+        owner.is_enabled = bool(cmd.can_execute(getattr(owner, "command_parameter", None)))
+
+
+def execute_bound_command(owner: Any) -> None:
+    """Invoke owner.command.execute(command_parameter) if executable."""
+    cmd = getattr(owner, "command", None)
+    param = getattr(owner, "command_parameter", None)
+    if cmd is not None and hasattr(cmd, "can_execute") and cmd.can_execute(param):
+        cmd.execute(param)
+
+
 class ButtonBase(Control):
     """Shared base class for Button, RepeatButton, ToggleButton, and HyperlinkButton."""
 

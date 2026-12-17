@@ -48,6 +48,18 @@ class ProgressBar(Control):
         object,
         PropertyMetadata(default_value=Orientation.HORIZONTAL, coerce_value_callback=lambda _o, v: Orientation.coerce(v), affects_measure=True, affects_render=True),
     )
+    show_error_property = DependencyProperty.register(
+        "show_error",
+        bool,
+        object,
+        PropertyMetadata(default_value=False, coerce_value_callback=lambda _o, v: coerce_bool(v), affects_render=True),
+    )
+    show_paused_property = DependencyProperty.register(
+        "show_paused",
+        bool,
+        object,
+        PropertyMetadata(default_value=False, coerce_value_callback=lambda _o, v: coerce_bool(v), affects_render=True),
+    )
 
     minimum: float = minimum_property  # type: ignore[assignment]
     maximum: float = maximum_property  # type: ignore[assignment]
@@ -55,6 +67,8 @@ class ProgressBar(Control):
     is_indeterminate: bool = is_indeterminate_property  # type: ignore[assignment]
     show_progress_text: bool = show_progress_text_property  # type: ignore[assignment]
     orientation: Orientation = orientation_property  # type: ignore[assignment]
+    show_error: bool = show_error_property  # type: ignore[assignment]
+    show_paused: bool = show_paused_property  # type: ignore[assignment]
 
     def __init__(self, value: float = 0.0, maximum: float = 100.0, **kwargs: Any) -> None:
         if "focusable" not in kwargs:
@@ -87,8 +101,9 @@ class ProgressBar(Control):
         if not self.is_indeterminate or self._backend is None or not self.is_loaded:
             self._anim_token = None
             return
-        self._anim_phase = (self._anim_phase + 0.04) % 1.4
-        self.render()
+        if not self.show_paused and not self.show_error:
+            self._anim_phase = (self._anim_phase + 0.04) % 1.4
+            self.render()
         self._anim_token = self._backend.invoke_after(33, self._tick_anim)
 
     def _stop_anim(self) -> None:
@@ -114,7 +129,14 @@ class ProgressBar(Control):
         except Exception:
             pass
 
-        fill_color = palette.accent if self.is_enabled else palette.accent_disabled
+        if not self.is_enabled:
+            fill_color = palette.accent_disabled
+        elif self.show_error:
+            fill_color = palette.system_error
+        elif self.show_paused:
+            fill_color = palette.system_warning
+        else:
+            fill_color = palette.accent
         track_color = palette.control_border
 
         if self.orientation == Orientation.HORIZONTAL:

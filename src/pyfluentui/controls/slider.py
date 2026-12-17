@@ -49,6 +49,16 @@ class Slider(Control):
         object,
         PropertyMetadata(default_value=0.0, validate_value_callback=validate_non_negative, affects_render=True),
     )
+    tick_placement_property = DependencyProperty.register(
+        "tick_placement",
+        str,
+        object,
+        PropertyMetadata(
+            default_value="bottom_right",
+            coerce_value_callback=lambda _o, v: str(v or "bottom_right").lower(),
+            affects_render=True,
+        ),
+    )
     is_snap_to_tick_enabled_property = DependencyProperty.register(
         "is_snap_to_tick_enabled",
         bool,
@@ -75,6 +85,7 @@ class Slider(Control):
     value: float = value_property  # type: ignore[assignment]
     step_frequency: float = step_frequency_property  # type: ignore[assignment]
     tick_frequency: float = tick_frequency_property  # type: ignore[assignment]
+    tick_placement: str = tick_placement_property  # type: ignore[assignment]
     is_snap_to_tick_enabled: bool = is_snap_to_tick_enabled_property  # type: ignore[assignment]
     orientation: Orientation = orientation_property  # type: ignore[assignment]
     header: str = header_property  # type: ignore[assignment]
@@ -212,12 +223,18 @@ class Slider(Control):
             renderer.draw_rounded_rect(canvas, x1, cy - 2.0, x2 - x1, 4.0, radius=2.0, fill=track_bg, outline="")
             if tx > x1:
                 renderer.draw_rounded_rect(canvas, x1, cy - 2.0, tx - x1, 4.0, radius=2.0, fill=active_color, outline="")
-            if self.tick_frequency > 0 and self.maximum > self.minimum:
+            if self.tick_frequency > 0 and self.maximum > self.minimum and self.tick_placement != "none":
+                placement = self.tick_placement
                 t = self.minimum
                 while t <= self.maximum + 1e-6:
                     tr = (t - self.minimum) / span
                     tick_x = x1 + (x2 - x1) * tr
-                    canvas.create_line(tick_x, cy + 8.0, tick_x, cy + 12.0, fill=palette.text_secondary, tags=("fluent",))
+                    if placement in {"top_left", "outside"}:
+                        canvas.create_line(tick_x, cy - 12.0, tick_x, cy - 8.0, fill=palette.text_secondary, tags=("fluent",))
+                    if placement in {"bottom_right", "outside"}:
+                        canvas.create_line(tick_x, cy + 8.0, tick_x, cy + 12.0, fill=palette.text_secondary, tags=("fluent",))
+                    if placement == "inline":
+                        canvas.create_line(tick_x, cy - 4.0, tick_x, cy + 4.0, fill=palette.text_secondary, tags=("fluent",))
                     t += self.tick_frequency
             cx, cy_t = tx, cy
         else:
@@ -228,6 +245,19 @@ class Slider(Control):
             renderer.draw_rounded_rect(canvas, cx - 2.0, y1, 4.0, y2 - y1, radius=2.0, fill=track_bg, outline="")
             if y2 > ty:
                 renderer.draw_rounded_rect(canvas, cx - 2.0, ty, 4.0, y2 - ty, radius=2.0, fill=active_color, outline="")
+            if self.tick_frequency > 0 and self.maximum > self.minimum and self.tick_placement != "none":
+                placement = self.tick_placement
+                t = self.minimum
+                while t <= self.maximum + 1e-6:
+                    tr = (t - self.minimum) / span
+                    tick_y = y2 - (y2 - y1) * tr
+                    if placement in {"top_left", "outside"}:
+                        canvas.create_line(cx - 12.0, tick_y, cx - 8.0, tick_y, fill=palette.text_secondary, tags=("fluent",))
+                    if placement in {"bottom_right", "outside"}:
+                        canvas.create_line(cx + 8.0, tick_y, cx + 12.0, tick_y, fill=palette.text_secondary, tags=("fluent",))
+                    if placement == "inline":
+                        canvas.create_line(cx - 4.0, tick_y, cx + 4.0, tick_y, fill=palette.text_secondary, tags=("fluent",))
+                    t += self.tick_frequency
             cy_t = ty
 
         canvas.create_oval(

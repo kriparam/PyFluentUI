@@ -17,6 +17,7 @@ class SpacingScale:
     SPACE_32 = 32.0
     SPACE_40 = 40.0
     SPACE_48 = 48.0
+    SPACE_64 = 64.0
 
 
 @dataclass(frozen=True, slots=True)

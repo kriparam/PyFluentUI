@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any, ClassVar
 from weakref import WeakSet
 
-from pyfluentui.controls._helpers import measure_text_with_backend, resolve_parent_background
+from pyfluentui.controls._helpers import (
+    execute_bound_command,
+    measure_text_with_backend,
+    resolve_parent_background,
+    sync_command_can_execute,
+    update_command_subscription,
+)
 from pyfluentui.core.control import Control, VisualState
 from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
@@ -40,10 +46,24 @@ class RadioButton(Control):
             affects_render=True,
         ),
     )
+    command_property = DependencyProperty.register(
+        "command",
+        Any,
+        object,
+        PropertyMetadata(default_value=None, property_changed_callback=lambda o, a: update_command_subscription(o, a.old_value, a.new_value)),
+    )
+    command_parameter_property = DependencyProperty.register(
+        "command_parameter",
+        Any,
+        object,
+        PropertyMetadata(default_value=None, property_changed_callback=lambda o, _a: sync_command_can_execute(o)),
+    )
 
     content: Any = content_property  # type: ignore[assignment]
     group_name: str = group_name_property  # type: ignore[assignment]
     is_checked: bool = is_checked_property  # type: ignore[assignment]
+    command: Any = command_property  # type: ignore[assignment]
+    command_parameter: Any = command_parameter_property  # type: ignore[assignment]
 
     checked: Event[RoutedEventArgs] = Event()
     unchecked: Event[RoutedEventArgs] = Event()
@@ -83,6 +103,7 @@ class RadioButton(Control):
     def select(self) -> None:
         if self.is_enabled and not self.is_checked:
             self.is_checked = True
+            execute_bound_command(self)
 
     def _handle_pointer_release(self, args: PointerEventArgs | None = None) -> None:
         was_pressed = self._is_pressed

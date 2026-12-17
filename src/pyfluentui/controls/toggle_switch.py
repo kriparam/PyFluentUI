@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyfluentui.controls._helpers import measure_text_with_backend, resolve_parent_background
+from pyfluentui.controls._helpers import (
+    execute_bound_command,
+    measure_text_with_backend,
+    resolve_parent_background,
+    sync_command_can_execute,
+    update_command_subscription,
+)
 from pyfluentui.core.control import Control, VisualState
 from pyfluentui.core.dependency_property import DependencyProperty
 from pyfluentui.core.property_metadata import PropertyMetadata
@@ -41,11 +47,25 @@ class ToggleSwitch(Control):
             affects_render=True,
         ),
     )
+    command_property = DependencyProperty.register(
+        "command",
+        Any,
+        object,
+        PropertyMetadata(default_value=None, property_changed_callback=lambda o, a: update_command_subscription(o, a.old_value, a.new_value)),
+    )
+    command_parameter_property = DependencyProperty.register(
+        "command_parameter",
+        Any,
+        object,
+        PropertyMetadata(default_value=None, property_changed_callback=lambda o, _a: sync_command_can_execute(o)),
+    )
 
     header: str = header_property  # type: ignore[assignment]
     on_content: Any = on_content_property  # type: ignore[assignment]
     off_content: Any = off_content_property  # type: ignore[assignment]
     is_on: bool = is_on_property  # type: ignore[assignment]
+    command: Any = command_property  # type: ignore[assignment]
+    command_parameter: Any = command_parameter_property  # type: ignore[assignment]
 
     toggled: Event[RoutedEventArgs] = Event()
 
@@ -91,6 +111,7 @@ class ToggleSwitch(Control):
     def toggle(self) -> None:
         if self.is_enabled:
             self.is_on = not self.is_on
+            execute_bound_command(self)
 
     def _handle_pointer_release(self, args: PointerEventArgs | None = None) -> None:
         was_pressed = self._is_pressed

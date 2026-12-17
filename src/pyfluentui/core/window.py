@@ -349,6 +349,35 @@ class Window(DependencyObject):
             self._content.on_theme_changed()
             self.perform_layout()
 
+    def _handle_window_shortcut(self, keysym: str, _native_widget: Any = None) -> bool:
+        """Route Return/Escape window shortcuts to default or cancel Button instances."""
+        if self._content is None or self._is_closed:
+            return False
+        focused = self._focused_element
+        if keysym in {"Return", "KP_Enter"}:
+            from pyfluentui.controls._helpers import ButtonBase
+
+            if isinstance(focused, ButtonBase) or getattr(focused, "accepts_return", False):
+                return False
+            attr = "is_default"
+        elif keysym == "Escape":
+            attr = "is_cancel"
+        else:
+            return False
+
+        from pyfluentui.core.framework_element import Visibility
+
+        for el in [self._content, *VisualTreeHelper.iter_descendants(self._content)]:
+            if (
+                getattr(el, attr, False)
+                and getattr(el, "is_enabled", False)
+                and getattr(el, "visibility", Visibility.VISIBLE) == Visibility.VISIBLE
+                and hasattr(el, "invoke_click")
+            ):
+                el.invoke_click()
+                return True
+        return False
+
     def activate(self) -> None:
         """Show and bring this window to the foreground."""
         if self._backend is not None and self._window_handle is not None:

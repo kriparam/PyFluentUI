@@ -115,6 +115,28 @@ class TextBox(Control):
         object,
         PropertyMetadata(default_value="default"),
     )
+    validation_state_property = DependencyProperty.register(
+        "validation_state",
+        str,
+        object,
+        PropertyMetadata(
+            default_value="normal",
+            coerce_value_callback=lambda _o, v: str(v or "normal").lower(),
+            affects_measure=True,
+            affects_render=True,
+        ),
+    )
+    error_message_property = DependencyProperty.register(
+        "error_message",
+        str,
+        object,
+        PropertyMetadata(
+            default_value="",
+            coerce_value_callback=lambda _o, v: "" if v is None else str(v),
+            affects_measure=True,
+            affects_render=True,
+        ),
+    )
 
     text: str = text_property  # type: ignore[assignment]
     placeholder_text: str = placeholder_text_property  # type: ignore[assignment]
@@ -130,6 +152,23 @@ class TextBox(Control):
     description: str = description_property  # type: ignore[assignment]
     clear_button_enabled: bool = clear_button_enabled_property  # type: ignore[assignment]
     input_scope: str = input_scope_property  # type: ignore[assignment]
+    validation_state: str = validation_state_property  # type: ignore[assignment]
+    error_message: str = error_message_property  # type: ignore[assignment]
+
+    @property
+    def selected_text(self) -> str:
+        """Return currently selected substring based on selection_start and selection_length."""
+        start = max(0, int(self.selection_start))
+        length = max(0, int(self.selection_length))
+        return self.text[start : start + length]
+
+    @selected_text.setter
+    def selected_text(self, replacement: str) -> None:
+        start = min(len(self.text), max(0, int(self.selection_start)))
+        end = min(len(self.text), start + max(0, int(self.selection_length)))
+        rep = "" if replacement is None else str(replacement)
+        self.text = self.text[:start] + rep + self.text[end:]
+        self.select(start, len(rep))
 
     text_changed: Event[TextChangedEventArgs] = Event()
     selection_changed: Event[RoutedEventArgs] = Event()
@@ -292,7 +331,8 @@ class TextBox(Control):
 
     def _layout_metrics(self) -> tuple[float, float]:
         header_h = 22.0 if self.header else 0.0
-        desc_h = 18.0 if self.description else 0.0
+        has_msg = bool(self.description) or (self.validation_state != "normal" and bool(self.error_message))
+        desc_h = 18.0 if has_msg else 0.0
         return header_h, desc_h
 
     def measure_override(self, available_size: Size) -> Size:
@@ -351,6 +391,16 @@ class TextBox(Control):
             bg = resolve_brush_color(self.background, palette.input_background)
             border = palette.control_border
             bottom_line = palette.input_bottom_border
+
+        vstate = (self.validation_state or "normal").lower()
+        if self.is_enabled and vstate in {"error", "warning", "valid"}:
+            v_color = (
+                palette.system_error
+                if vstate == "error"
+                else (palette.system_warning if vstate == "warning" else palette.system_success)
+            )
+            border = v_color
+            bottom_line = v_color
 
         renderer.draw_rounded_rect(
             canvas,
@@ -439,16 +489,28 @@ class TextBox(Control):
             )
             canvas.tag_bind(clear_hit, "<Button-1>", lambda _e: self.clear())
 
-        if self.description:
+        footer_msg = ""
+        footer_color = palette.text_secondary
+        if vstate in {"error", "warning", "valid"} and self.error_message:
+            footer_msg = self.error_message
+            footer_color = (
+                palette.system_error
+                if vstate == "error"
+                else (palette.system_warning if vstate == "warning" else palette.system_success)
+            )
+        elif self.description:
+            footer_msg = self.description
+
+        if footer_msg:
             renderer.draw_text_aligned(
                 canvas,
-                text=self.description,
+                text=footer_msg,
                 x=0,
                 y=box_y + box_h + 2,
                 width=self.actual_width,
                 height=desc_h - 2,
-                color=palette.text_secondary,
-                font=make_tk_font(self.font_family, 11.0, "normal"),
+                color=footer_color,
+                font=make_tk_font(self.font_family, 12.0, "normal"),
                 h_align=HorizontalAlignment.LEFT,
                 v_align=VerticalAlignment.CENTER,
             )

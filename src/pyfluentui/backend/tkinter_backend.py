@@ -111,9 +111,58 @@ class TkinterBackend(Backend):
             if hasattr(owner, "close"):
                 owner.close()
 
+        def _on_window_shortcut(ev: tk.Event[Any]) -> None:
+            if hasattr(owner, "_handle_window_shortcut"):
+                owner._handle_window_shortcut(str(getattr(ev, "keysym", "")), getattr(ev, "widget", None))
+
         native.bind("<Configure>", _on_configure)
+        native.bind("<KeyPress-Return>", _on_window_shortcut, add="+")
+        native.bind("<KeyPress-KP_Enter>", _on_window_shortcut, add="+")
+        native.bind("<KeyPress-Escape>", _on_window_shortcut, add="+")
         native.protocol("WM_DELETE_WINDOW", _on_close)
+        self._apply_window_icon(native, getattr(owner, "icon", None), palette)
         return handle
+
+    def _apply_window_icon(self, win: tk.Misc, icon_path: Any, palette: Any) -> None:
+        """Apply a custom window icon path or generate a clean Fluent geometric app icon."""
+        if icon_path:
+            try:
+                img = tk.PhotoImage(file=str(icon_path))
+                win.iconphoto(True, img)  # type: ignore[attr-defined]
+                win._pyfluent_icon = img  # type: ignore[attr-defined]
+                return
+            except Exception:
+                pass
+        try:
+            size = 32
+            img = tk.PhotoImage(width=size, height=size)
+            c_bg = palette.accent
+            c_hi = palette.accent_light
+            c_fg = "#FFFFFF"
+            # Base rounded square (radius 6)
+            for y in range(2, 30):
+                for x in range(2, 30):
+                    dx = max(0, 8 - x, x - 23)
+                    dy = max(0, 8 - y, y - 23)
+                    if dx * dx + dy * dy <= 36:
+                        img.put(c_bg, (x, y))
+            # Inner Fluent card accent & geometric F mark
+            for y in range(6, 13):
+                for x in range(7, 25):
+                    img.put(c_hi, (x, y))
+            for y in range(9, 24):
+                for x in range(9, 13):
+                    img.put(c_fg, (x, y))
+            for y in range(9, 12):
+                for x in range(13, 23):
+                    img.put(c_fg, (x, y))
+            for y in range(15, 18):
+                for x in range(13, 20):
+                    img.put(c_fg, (x, y))
+            win.iconphoto(True, img)  # type: ignore[attr-defined]
+            win._pyfluent_icon = img  # type: ignore[attr-defined]
+        except Exception:
+            pass
 
     def show_window(self, window_handle: WindowHandle) -> None:
         win = window_handle.native

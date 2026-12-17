@@ -6,6 +6,7 @@ from pyfluentui.layout.grid import ColumnDefinition, Grid, GridLength, GridUnitT
 from pyfluentui.layout.panel import Panel
 from pyfluentui.layout.relative_panel import RelativePanel
 from pyfluentui.layout.scroll_viewer import ScrollViewer
+from pyfluentui.layout.split_view import SplitView, SplitViewDisplayMode, SplitViewPanePlacement
 from pyfluentui.layout.stack_panel import StackPanel
 from pyfluentui.layout.viewbox import Viewbox
 from pyfluentui.layout.wrap_panel import WrapPanel
@@ -21,6 +22,9 @@ __all__ = [
     "RelativePanel",
     "RowDefinition",
     "ScrollViewer",
+    "SplitView",
+    "SplitViewDisplayMode",
+    "SplitViewPanePlacement",
     "StackPanel",
     "Viewbox",
     "WrapPanel",
